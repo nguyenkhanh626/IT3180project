@@ -16,6 +16,9 @@ export const ErrorCodes = {
   TOKEN_INVALID: 'TOKEN_INVALID',
   TOKEN_REVOKED: 'TOKEN_REVOKED',
   RESOURCE_NOT_FOUND: 'RESOURCE_NOT_FOUND',
+  USERNAME_TAKEN: 'USERNAME_TAKEN',
+  EMAIL_TAKEN: 'EMAIL_TAKEN',
+  ROLE_NOT_ALLOWED: 'ROLE_NOT_ALLOWED',
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];

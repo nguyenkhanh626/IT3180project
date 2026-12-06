@@ -51,7 +51,10 @@ export class AuthService {
   async login(dto: LoginDto): Promise<AuthResponseDto> {
     const user = await this.usersService.findByUsername(dto.username.trim());
     if (!user) {
-      throw AppError.unauthorized(ErrorCodes.INVALID_CREDENTIALS, 'Sai ten dang nhap hoac mat khau.');
+      throw AppError.unauthorized(
+        ErrorCodes.INVALID_CREDENTIALS,
+        'Sai ten dang nhap hoac mat khau.',
+      );
     }
     if (!user.isActive) {
       throw AppError.forbidden(ErrorCodes.ACCOUNT_INACTIVE, 'Tai khoan da bi khoa.');
@@ -59,7 +62,10 @@ export class AuthService {
 
     const matches = await bcrypt.compare(dto.password, user.passwordHash);
     if (!matches) {
-      throw AppError.unauthorized(ErrorCodes.INVALID_CREDENTIALS, 'Sai ten dang nhap hoac mat khau.');
+      throw AppError.unauthorized(
+        ErrorCodes.INVALID_CREDENTIALS,
+        'Sai ten dang nhap hoac mat khau.',
+      );
     }
 
     const patientId = await this.resolvePatientId(user);

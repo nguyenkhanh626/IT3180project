@@ -28,11 +28,41 @@ interface AccountSeed {
 
 function buildAccounts(): AccountSeed[] {
   const accounts: AccountSeed[] = [
-    { username: 'admin', fullName: 'Quan tri vien', role: Role.Admin, email: 'admin@hospital.local', phone: '0900000001' },
-    { username: 'letan1', fullName: 'Le tan Mot', role: Role.Receptionist, email: 'letan1@hospital.local', phone: '0900000002' },
-    { username: 'letan2', fullName: 'Le tan Hai', role: Role.Receptionist, email: 'letan2@hospital.local', phone: '0900000003' },
-    { username: 'duoc1', fullName: 'Duoc si Mot', role: Role.Pharmacist, email: 'duoc1@hospital.local', phone: '0900000004' },
-    { username: 'duoc2', fullName: 'Duoc si Hai', role: Role.Pharmacist, email: 'duoc2@hospital.local', phone: '0900000005' },
+    {
+      username: 'admin',
+      fullName: 'Quan tri vien',
+      role: Role.Admin,
+      email: 'admin@hospital.local',
+      phone: '0900000001',
+    },
+    {
+      username: 'letan1',
+      fullName: 'Le tan Mot',
+      role: Role.Receptionist,
+      email: 'letan1@hospital.local',
+      phone: '0900000002',
+    },
+    {
+      username: 'letan2',
+      fullName: 'Le tan Hai',
+      role: Role.Receptionist,
+      email: 'letan2@hospital.local',
+      phone: '0900000003',
+    },
+    {
+      username: 'duoc1',
+      fullName: 'Duoc si Mot',
+      role: Role.Pharmacist,
+      email: 'duoc1@hospital.local',
+      phone: '0900000004',
+    },
+    {
+      username: 'duoc2',
+      fullName: 'Duoc si Hai',
+      role: Role.Pharmacist,
+      email: 'duoc2@hospital.local',
+      phone: '0900000005',
+    },
   ];
 
   for (let i = 1; i <= 20; i += 1) {

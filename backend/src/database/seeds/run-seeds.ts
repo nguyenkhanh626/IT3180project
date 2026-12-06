@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import { AppDataSource } from '../data-source';
 import { seed as seedUsers } from './01-users.seed';
+import { seed as seedCatalog } from './02-catalog.seed';
 
 type SeedFn = (dataSource: DataSource) => Promise<void>;
 
@@ -14,7 +15,10 @@ interface SeedDefinition {
  * Danh sach seed chay lan luot theo ten file.
  * TV2-TV5 them file seed cho bang cua minh vao day (02-catalog, 03-doctors, ...).
  */
-const SEEDS: SeedDefinition[] = [{ name: '01-users', run: seedUsers }];
+const SEEDS: SeedDefinition[] = [
+  { name: '01-users', run: seedUsers },
+  { name: '02-catalog', run: seedCatalog },
+];
 
 async function main(): Promise<void> {
   try {

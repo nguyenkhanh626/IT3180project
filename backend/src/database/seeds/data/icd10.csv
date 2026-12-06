@@ -1,0 +1,496 @@
+# Ma ICD-10 thong dung (TV1-05). Dinh dang: code,name_vi
+A00.0,Bệnh tả
+A01.0,Thương hàn
+A02.0,Viêm ruột do Salmonella
+A03.9,Bệnh lỵ trực khuẩn
+A04.9,Nhiễm khuẩn đường ruột
+A05.9,Ngộ độc thức ăn do vi khuẩn
+A07.9,Nhiễm đơn bào đường ruột
+A09,Tiêu chảy nhiễm trùng
+A15.0,Lao phổi xác định bằng xét nghiệm vi khuẩn
+A15.9,Lao hô hấp chưa xác định
+A16.2,Lao phổi không xác định bằng xét nghiệm vi khuẩn
+A18.0,Lao xương khớp
+A19.9,Lao kê
+A30,Bệnh phong
+A36,Bệnh bạch hầu
+A37.9,Ho gà
+A38,Sốt tinh hồng nhiệt
+A39,Nhiễm não mô cầu
+A40.9,Nhiễm khuẩn huyết do liên cầu
+A41.9,Nhiễm khuẩn huyết không đặc hiệu
+A46,Bệnh viêm quầng
+A48.3,Hội chứng sốc nhiễm độc
+A49.9,Nhiễm khuẩn không đặc hiệu
+A50.9,Giang mai bẩm sinh
+A51.9,Giang mai sớm
+A52.9,Giang mai muộn
+A53.9,Bệnh giang mai
+A54.9,Bệnh lậu
+A56.9,Nhiễm Chlamydia
+A59.9,Nhiễm Trichomonas
+A60.9,Herpes sinh dục
+A63.0,Sùi mào gà
+A69.2,Bệnh Lyme
+A80,Bệnh bại liệt
+A82.9,Bệnh dại
+A84.9,Viêm não do virus
+A87.9,Viêm màng não do virus
+A90,Bệnh sốt xuất huyết Dengue
+A91,Sốt xuất huyết Dengue có biến chứng
+A92.9,Sốt do virus do muỗi truyền
+A95,Sốt vàng
+B01.9,Thủy đậu
+B02.9,Zona
+B05,Bệnh sởi
+B06,Bệnh Rubella
+B08.5,Viêm họng mụn nước
+B09,Sốt phát ban do virus
+B15.9,Viêm gan A cấp
+B16.9,Viêm gan B cấp
+B18.1,Viêm gan B mạn
+B18.2,Viêm gan C mạn
+B19.9,Viêm gan do virus
+B20,Bệnh do HIV gây suy giảm miễn dịch
+B24,Bệnh do HIV
+B30.9,Viêm kết mạc do virus
+B34.9,Nhiễm virus không đặc hiệu
+B35.9,Bệnh nấm da
+B36.9,Nhiễm nấm nông
+B37.9,Bệnh nấm Candida
+B49,Nhiễm nấm không đặc hiệu
+B54,Bệnh sốt rét
+B55.9,Bệnh Leishmania
+B58.9,Bệnh Toxoplasma
+B96.9,Vi khuẩn gây bệnh khác
+B99,Bệnh truyền nhiễm khác
+C16.9,Ung thư dạ dày
+C18.9,Ung thư đại tràng
+C20,Ung thư trực tràng
+C22.9,Ung thư gan
+C25.9,Ung thư tụy
+C32.9,Ung thư thanh quản
+C34.9,Ung thư phổi
+C43.9,Ung thư hắc tố da
+C44.9,Ung thư da không hắc tố
+C50.9,Ung thư vú
+C53.9,Ung thư cổ tử cung
+C54.9,Ung thư thân tử cung
+C56,Ung thư buồng trứng
+C61,Ung thư tuyến tiền liệt
+C62.9,Ung thư tinh hoàn
+C64,Ung thư thận
+C67.9,Ung thư bàng quang
+C71.9,Ung thư não
+C73,Ung thư tuyến giáp
+C81.9,Ung thư Hodgkin
+C83.9,Ung thư hạch không Hodgkin
+C90.0,Đa u tủy xương
+C91.0,Bạch cầu cấp dòng lympho
+C92.0,Bạch cầu cấp dòng tủy
+C95.9,Bạch cầu không đặc hiệu
+D10.9,U lành buồng miệng
+D12.6,U lành đại tràng
+D17.9,U mỡ lành tính
+D21.9,U lành mô liên kết
+D22.9,Nốt ruồi
+D23.9,U lành da
+D24,U lành vú
+D25.9,U xơ tử cung
+D27,U lành buồng trứng
+D32.9,U lành màng não
+D34,U lành tuyến giáp
+D50.9,Thiếu máu do thiếu sắt
+D51.9,Thiếu máu do thiếu vitamin B12
+D52.9,Thiếu máu do thiếu folate
+D53.9,Thiếu máu do dinh dưỡng
+D55.9,Thiếu máu do thiếu enzym G6PD
+D56.9,Thalassemia
+D57.1,Bệnh hồng cầu hình liềm
+D58.9,Bệnh hồng cầu di truyền
+D59.9,Thiếu máu tán huyết
+D60.9,Thiếu máu bất sản
+D61.9,Thiếu máu do suy tủy
+D62,Thiếu máu sau xuất huyết cấp
+D63.8,Thiếu máu do bệnh mạn tính
+D64.9,Thiếu máu không đặc hiệu
+D65,Đông máu nội mạch rải rác
+D66,Thiếu yếu tố VIII di truyền
+D67,Thiếu yếu tố IX di truyền
+D68.9,Rối loạn đông máu
+D69.3,Xuất huyết giảm tiểu cầu miễn dịch
+D69.6,Giảm tiểu cầu không đặc hiệu
+D70,Bạch cầu trung tính không hạt do thuốc
+D72.8,Tăng bạch cầu
+D73.9,Bệnh lách
+D80.9,Suy giảm miễn dịch
+D84.9,Suy giảm miễn dịch không đặc hiệu
+E00.9,Hội chứng thiếu i-ốt bẩm sinh
+E01.9,Bệnh bướu cổ do thiếu i-ốt
+E03.9,Suy giáp
+E04.9,Bướu giáp không độc
+E05.9,Cường giáp
+E06.9,Viêm giáp
+E10.9,Đái tháo đường type 1
+E11.9,Đái tháo đường type 2
+E13.9,Đái tháo đường khác
+E14.9,Đái tháo đường không đặc hiệu
+E16.9,Rối loạn nội tiết tụy
+E20.9,Suy cận giáp
+E21.0,Cường cận giáp nguyên phát
+E22.9,Cường tuyến yên
+E23.0,Suy tuyến yên
+E24.9,Hội chứng Cushing
+E25.9,Rối loạn tuyến thượng thận
+E27.1,Suy thượng thận
+E28.9,Rối loạn buồng trứng
+E29.9,Rối loạn tinh hoàn
+E34.9,Rối loạn nội tiết khác
+E43,Suy dinh dưỡng protein-năng lượng nặng
+E44.0,Suy dinh dưỡng protein-năng lượng vừa
+E46,Suy dinh dưỡng protein-năng lượng
+E50.9,Thiếu vitamin A
+E51.1,Bệnh Beriberi
+E53.9,Thiếu vitamin B
+E54,Thiếu vitamin C
+E55.9,Thiếu vitamin D
+E56.9,Thiếu vitamin khác
+E61.9,Thiếu chất khoáng
+E63.9,Thiếu dinh dưỡng khác
+E66.9,Béo phì
+E67.8,Thừa dinh dưỡng
+E78.0,Tăng cholesterol máu
+E78.1,Tăng triglycerid máu
+E78.2,Tăng lipid hỗn hợp
+E78.5,Tăng lipid máu không đặc hiệu
+E79.0,Tăng acid uric máu không triệu chứng
+E86,Mất nước
+E87.0,Tăng natri máu
+E87.1,Hạ natri máu
+E87.2,Nhiễm toan
+E87.5,Tăng kali máu
+E87.6,Hạ kali máu
+F00.9,Sa sút trí tuệ do bệnh Alzheimer
+F01.9,Sa sút trí tuệ mạch máu
+F03,Sa sút trí tuệ không đặc hiệu
+F05.9,Sảng
+F10.9,Rối loạn tâm thần do rượu
+F17.2,Nghiện thuốc lá
+F20.9,Tâm thần phân liệt
+F22.0,Rối loạn hoang tưởng
+F23.9,Rối loạn tâm thần cấp
+F25.9,Rối loạn phân liệt cảm xúc
+F29,Rối loạn loạn thần không đặc hiệu
+F30.9,Giai đoạn hưng cảm
+F31.9,Rối loạn lưỡng cực
+F32.9,Giai đoạn trầm cảm
+F33.9,Rối loạn trầm cảm tái diễn
+F34.1,Rối loạn loạn khí sắc
+F40.9,Rối loạn lo âu sợ
+F41.1,Rối loạn lo âu lan tỏa
+F41.9,Rối loạn lo âu
+F42.9,Rối loạn ám ảnh cưỡng chế
+F43.1,Rối loạn stress sau sang chấn
+F43.2,Rối loạn thích ứng
+F44.9,Rối loạn phân ly
+F45.9,Rối loạn dạng cơ thể
+F48.9,Rối loạn loạn thần kinh
+F50.9,Rối loạn ăn uống
+F51.0,Mất ngủ không thực tổn
+F52.9,Rối loạn chức năng tình dục
+F53.0,Rối loạn tâm thần sau sinh
+F60.9,Rối loạn nhân cách
+F70.9,Chậm phát triển trí tuệ nhẹ
+F71.9,Chậm phát triển trí tuệ trung bình
+F79.9,Chậm phát triển trí tuệ không đặc hiệu
+F80.9,Rối loạn phát triển ngôn ngữ
+F81.9,Rối loạn phát triển học tập
+F84.0,Tự kỷ
+F84.9,Rối loạn phổ tự kỷ
+F90.9,Rối loạn tăng động giảm chú ý
+F91.9,Rối loạn hành vi
+F93.9,Rối loạn cảm xúc ở trẻ em
+F95.9,Rối loạn tic
+F98.9,Rối loạn hành vi và cảm xúc ở trẻ
+F99,Rối loạn tâm thần không đặc hiệu
+G00.9,Viêm màng não do vi khuẩn
+G03.9,Viêm màng não
+G04.9,Viêm não và tủy
+G06.0,Áp xe não
+G20,Bệnh Parkinson
+G21.9,Hội chứng Parkinson thứ phát
+G24.9,Rối loạn trương lực cơ
+G25.9,Rối loạn ngoại tháp
+G30.9,Bệnh Alzheimer
+G35,Bệnh xơ cứng rải rác
+G37.9,Bệnh mất myelin
+G40.9,Động kinh
+G41.9,Trạng thái động kinh
+G43.9,Đau nửa đầu
+G44.9,Đau đầu khác
+G45.9,Cơn thiếu máu não thoáng qua
+G47.0,Mất ngủ
+G47.3,Ngưng thở khi ngủ
+G50.0,Đau dây thần kinh sinh ba
+G51.0,Liệt mặt Bell
+G52.9,Rối loạn dây thần kinh sọ
+G54.9,Rối loạn đám rối thần kinh
+G56.0,Hội chứng ống cổ tay
+G57.9,Rối loạn thần kinh chi dưới
+G60.9,Bệnh thần kinh ngoại biên di truyền
+G61.9,Viêm đa rễ thần kinh
+G62.9,Bệnh thần kinh ngoại biên
+G70.9,Bệnh nhược cơ
+G80.9,Bại não
+G81.9,Liệt nửa người
+G82.9,Liệt hai chi dưới
+G83.9,Hội chứng liệt
+G90.9,Rối loạn hệ thần kinh tự chủ
+G91.9,Tràn dịch não
+G92,Nhiễm độc não
+G93.9,Rối loạn não
+G95.9,Bệnh tủy sống
+G98,Rối loạn hệ thần kinh khác
+H00.0,Chắp
+H01.0,Viêm bờ mi
+H10.9,Viêm kết mạc
+H11.9,Rối loạn kết mạc
+H16.9,Viêm giác mạc
+H17.9,Sẹo và đục giác mạc
+H18.9,Rối loạn giác mạc
+H20.9,Viêm màng bồ đào
+H25.9,Đục thủy tinh thể tuổi già
+H26.9,Đục thủy tinh thể
+H27.9,Rối loạn thủy tinh thể
+H30.9,Viêm màng mạch võng mạc
+H31.9,Rối loạn màng mạch
+H33.9,Bong võng mạc
+H34.9,Tắc mạch võng mạc
+H35.9,Bệnh võng mạc
+H40.9,Bệnh tăng nhãn áp
+H43.9,Rối loạn dịch kính
+H44.9,Rối loạn nhãn cầu
+H46,Viêm thần kinh thị giác
+H47.9,Rối loạn thị thần kinh
+H49.9,Liệt vận nhãn
+H50.9,Lác
+H51.9,Rối loạn vận động mắt
+H52.9,Tật khúc xạ
+H53.9,Rối loạn thị giác
+H54.9,Mù và giảm thị lực
+H55,Rung giật nhãn cầu
+H57.9,Rối loạn mắt khác
+H60.9,Viêm tai ngoài
+H61.9,Rối loạn tai ngoài
+H65.9,Viêm tai giữa không mủ
+H66.9,Viêm tai giữa
+H68.9,Rối loạn vòi nhĩ
+H70.9,Viêm xương chũm
+H71,Cholesteatoma tai giữa
+H72.9,Thủng màng nhĩ
+H73.9,Rối loạn màng nhĩ
+H74.9,Rối loạn tai giữa
+H80.9,Xơ cứng tai
+H81.1,Chóng mặt kịch phát lành tính
+H81.9,Rối loạn tiền đình
+H83.9,Bệnh tai trong
+H90.5,Điếc tiếp nhận
+H90.9,Điếc
+H91.9,Giảm thính lực
+H92.9,Đau tai
+H93.9,Rối loạn tai khác
+I10,Tăng huyết áp nguyên phát
+I11.9,Bệnh tim do tăng huyết áp
+I12.9,Bệnh thận do tăng huyết áp
+I13.9,Bệnh tim và thận do tăng huyết áp
+I15.9,Tăng huyết áp thứ phát
+I20.0,Đau thắt ngực không ổn định
+I20.9,Đau thắt ngực
+I21.9,Nhồi máu cơ tim cấp
+I22.9,Nhồi máu cơ tim tái phát
+I24.9,Bệnh tim thiếu máu cục bộ cấp
+I25.1,Bệnh tim xơ vữa động mạch
+I25.9,Bệnh tim thiếu máu cục bộ mạn
+I26.9,Thuyên tắc phổi
+I27.9,Bệnh tim phổi
+I30.9,Viêm màng ngoài tim cấp
+I31.9,Bệnh màng ngoài tim
+I33.0,Viêm nội tâm mạc nhiễm khuẩn
+I33.9,Viêm nội tâm mạc cấp
+I34.0,Hở van hai lá
+I34.9,Rối loạn van hai lá
+I35.0,Hẹp van động mạch chủ
+I35.9,Rối loạn van động mạch chủ
+I36.9,Rối loạn van ba lá
+I37.9,Rối loạn van động mạch phổi
+I38,Viêm nội tâm mạc
+I40.9,Viêm cơ tim cấp
+I42.9,Bệnh cơ tim
+I44.9,Blốc nhĩ thất
+I45.9,Blốc dẫn truyền
+I46.9,Ngừng tim
+I47.9,Nhịp nhanh
+I48,Rung nhĩ và cuồng nhĩ
+I49.9,Rối loạn nhịp tim
+I50.9,Suy tim
+I51.9,Bệnh tim không đặc hiệu
+I60.9,Xuất huyết dưới nhện
+I61.9,Xuất huyết nội sọ
+I62.9,Xuất huyết nội sọ không do chấn thương
+I63.9,Nhồi máu não
+I64,Đột quỵ không xác định
+I65.9,Tắc động mạch trước não
+I66.9,Tắc động mạch não
+I67.9,Bệnh mạch máu não
+I69.9,Di chứng bệnh mạch máu não
+I70.9,Xơ vữa động mạch
+I71.9,Phình động mạch chủ
+I72.9,Phình động mạch khác
+I73.9,Bệnh mạch máu ngoại biên
+I77.9,Rối loạn động mạch
+I78.9,Bệnh mạch máu nhỏ
+I80.9,Viêm tĩnh mạch huyết khối
+I82.9,Huyết khối tĩnh mạch
+I83.9,Giãn tĩnh mạch chi dưới
+I84.9,Trĩ
+I85.9,Giãn tĩnh mạch thực quản
+I87.9,Rối loạn tĩnh mạch
+I88.9,Viêm hạch bạch huyết
+I89.9,Rối loạn bạch mạch
+I95.9,Hạ huyết áp
+I99,Bệnh tuần hoàn khác
+J00,Viêm mũi họng cấp
+J01.9,Viêm xoang cấp
+J02.9,Viêm họng cấp
+J03.9,Viêm amidan cấp
+J04.0,Viêm thanh quản cấp
+J05.0,Viêm thanh quản tắc nghẽn cấp
+J06.9,Nhiễm trùng hô hấp trên cấp
+J09,Cúm do virus cúm gia cầm
+J10.1,Cúm có biểu hiện hô hấp
+J11.1,Cúm không xác định virus
+J12.9,Viêm phổi do virus
+J13,Viêm phổi do phế cầu
+J15.9,Viêm phổi do vi khuẩn
+J18.9,Viêm phổi không đặc hiệu
+J20.9,Viêm phế quản cấp
+J21.9,Viêm tiểu phế quản cấp
+J22,Nhiễm trùng hô hấp dưới cấp
+J30.4,Viêm mũi dị ứng
+J31.0,Viêm mũi mạn
+J32.9,Viêm xoang mạn
+J33.9,Polyp mũi
+J34.9,Rối loạn mũi và xoang
+J35.0,Viêm amidan mạn
+J36,Áp xe quanh amidan
+J37.0,Viêm thanh quản mạn
+J38.9,Bệnh dây thanh
+J39.9,Bệnh hô hấp trên khác
+J40,Viêm phế quản
+J42,Viêm phế quản mạn
+J43.9,Bệnh phổi tắc nghẽn mạn tính
+J44.9,Bệnh phổi tắc nghẽn mạn tính khác
+J45.9,Hen phế quản
+J46,Trạng thái hen
+J47,Giãn phế quản
+J60,Bệnh bụi phổi than
+J61,Bệnh bụi phổi amiăng
+J62.9,Bệnh bụi phổi silic
+J64,Bệnh bụi phổi không đặc hiệu
+J67.9,Viêm phổi quá mẫn
+J69.0,Viêm phổi do hít
+J80,Hội chứng suy hô hấp cấp
+J81,Phù phổi
+J82,Thuyên tắc phổi
+J84.9,Bệnh phổi kẽ
+J85.9,Áp xe phổi và trung thất
+J86.9,Mủ màng phổi
+J90,Tràn dịch màng phổi
+J91,Tràn dịch màng phổi khác
+J92.9,Mảng màng phổi
+J93.9,Tràn khí màng phổi
+J94.9,Bệnh màng phổi
+J96.9,Suy hô hấp
+J98.9,Rối loạn hô hấp
+J99.9,Rối loạn hô hấp khác
+K02.9,Sâu răng
+K04.9,Bệnh tủy răng và mô quanh chóp
+K05.1,Viêm lợi mạn
+K05.3,Viêm nha chu
+K07.9,Dị tật răng hàm mặt
+K11.9,Bệnh tuyến nước bọt
+K12.0,Loét miệng tái diễn
+K12.9,Viêm miệng
+K20,Viêm thực quản
+K21.0,Trào ngược dạ dày - thực quản có viêm thực quản
+K21.9,Trào ngược dạ dày - thực quản
+K22.9,Bệnh thực quản
+K25.9,Loét dạ dày
+K26.9,Loét tá tràng
+K27.9,Loét dạ dày - tá tràng
+K29.5,Viêm dạ dày mạn
+K29.7,Viêm dạ dày
+K30,Khó tiêu
+K35.9,Viêm ruột thừa cấp
+K40.9,Thoát vị bẹn
+K41.9,Thoát vị đùi
+K42.9,Thoát vị rốn
+K44.9,Thoát vị hoành
+K50.9,Bệnh Crohn
+K51.9,Viêm loét đại tràng
+K52.9,Viêm dạ dày ruột không nhiễm trùng
+K56.6,Tắc ruột
+K57.9,Bệnh túi thừa ruột
+K58.9,Hội chứng ruột kích thích
+K59.0,Táo bón
+K59.1,Tiêu chảy chức năng
+K60.9,Nứt hậu môn và trực tràng
+K64.9,Trĩ
+K65.9,Viêm phúc mạc
+K70.9,Bệnh gan do rượu
+K72.9,Suy gan
+K74.6,Xơ gan
+K76.0,Thoái hóa mỡ gan
+K80.9,Sỏi mật
+K81.9,Viêm túi mật
+K85.9,Viêm tụy cấp
+K92.9,Xuất huyết tiêu hóa
+L01.0,Chốc lở
+L02.9,Áp xe da và mô dưới da
+L03.9,Viêm mô tế bào
+L20.9,Viêm da dị ứng
+L21.9,Viêm da tiết bã
+L23.9,Viêm da tiếp xúc dị ứng
+L25.9,Viêm da tiếp xúc
+L27.0,Phát ban do thuốc
+L30.9,Viêm da
+L40.9,Bệnh vẩy nến
+L50.9,Mày đay
+L70.9,Mụn trứng cá
+M06.9,Viêm khớp dạng thấp
+M10.9,Bệnh gút
+M16.9,Thoái hóa khớp háng
+M17.9,Thoái hóa khớp gối
+M32.9,Lupus ban đỏ hệ thống
+M45,Viêm cột sống dính khớp
+M47.9,Thoái hóa cột sống
+M50.9,Bệnh đĩa đệm cổ
+M54.5,Đau thắt lưng
+M75.9,Bệnh vai
+M80.9,Loãng xương
+M87.9,Hoại tử xương
+N00.9,Viêm cầu thận cấp
+N03.9,Viêm cầu thận mạn
+N10,Viêm bể thận cấp
+N18.9,Bệnh thận mạn
+N19,Suy thận không đặc hiệu
+N20.0,Sỏi thận
+N30.9,Viêm bàng quang
+N39.0,Nhiễm trùng đường niệu
+N40,Tăng sinh tuyến tiền liệt
+N41.9,Viêm tuyến tiền liệt
+N70.9,Viêm phụ khoa
+
+
+
+
