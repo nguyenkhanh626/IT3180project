@@ -5,6 +5,11 @@ import PlaceholderPage from '@/components/PlaceholderPage';
 import AdminPage from '@/features/admin/AdminPage';
 import LoginPage from '@/features/auth/LoginPage';
 import DashboardPage from '@/features/dashboard/DashboardPage';
+import {
+  LinkPatientPage,
+  PatientsPage,
+  RegisterPage,
+} from '@/features/patients';
 import PatientLayout from '@/layouts/PatientLayout';
 import StaffLayout from '@/layouts/StaffLayout';
 import NotFoundPage from '@/pages/NotFoundPage';
@@ -24,12 +29,6 @@ const PLACEHOLDER_ROUTES: PlaceholderRoute[] = [
     path: 'reception',
     title: 'Hàng chờ tiếp đón',
     owner: 'TV2',
-    roles: [Role.Receptionist, Role.Admin],
-  },
-  {
-    path: 'patients',
-    title: 'Hồ sơ bệnh nhân',
-    owner: 'TV3',
     roles: [Role.Receptionist, Role.Admin],
   },
   {
@@ -96,6 +95,7 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
 
       <Route
         element={
@@ -118,6 +118,22 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={[Role.Admin]}>
               <AdminPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="patients"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Receptionist, Role.Admin]}>
+              <PatientsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="link-patient"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Patient]}>
+              <LinkPatientPage />
             </ProtectedRoute>
           }
         />

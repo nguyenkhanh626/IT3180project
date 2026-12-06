@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { AppDataSource } from '../data-source';
 import { seed as seedUsers } from './01-users.seed';
 import { seed as seedCatalog } from './02-catalog.seed';
+import { seed as seedPatients } from './04-patients.seed';
 
 type SeedFn = (dataSource: DataSource) => Promise<void>;
 
@@ -18,6 +19,7 @@ interface SeedDefinition {
 const SEEDS: SeedDefinition[] = [
   { name: '01-users', run: seedUsers },
   { name: '02-catalog', run: seedCatalog },
+  { name: '04-patients', run: seedPatients },
 ];
 
 async function main(): Promise<void> {

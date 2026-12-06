@@ -1,4 +1,4 @@
-import type { Role } from './enums';
+import type { Gender, InvoiceStatus, Role } from './enums';
 
 /** Thông tin người dùng trả về từ /auth/me và /auth/login. */
 export interface UserProfile {
@@ -61,4 +61,50 @@ export interface UserListQuery {
   limit?: number;
   role?: Role;
   keyword?: string;
+}
+
+export interface PaginatedMetaResponse<T> {
+  data: T[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
+export interface Patient {
+  id: string;
+  patientCode: string;
+  userId: string | null;
+  fullName: string;
+  dob: string | null;
+  gender: Gender;
+  idCard: string | null;
+  phone: string | null;
+  address: string | null;
+  bloodType: string | null;
+  allergyNote: string | null;
+  insuranceCode: string | null;
+  insuranceRate: number;
+  insuranceExpiry: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PatientHistoryItem {
+  appointmentId: string;
+  appointmentDate: string;
+  doctorId: string;
+  doctorName: string;
+  specialtyId: string;
+  specialtyName: string;
+  icd10Code: string | null;
+  icd10Name: string | null;
+  conclusion: string | null;
+  invoiceStatus: InvoiceStatus | null;
+  invoiceTotalAmount: number | null;
+  medicalRecordId: string | null;
+  prescriptionId: string | null;
+  invoiceId: string | null;
 }

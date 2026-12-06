@@ -1,7 +1,7 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons';
 import { App as AntdApp, Button, Card, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
 import { ApiError } from '@/shared/api/client';
 import { APP_NAME } from '@/shared/constants';
@@ -82,9 +82,12 @@ export default function LoginPage() {
             Đăng nhập
           </Button>
         </Form>
-        <Paragraph type="secondary" style={{ marginTop: 16, marginBottom: 0, fontSize: 12 }}>
+        <Paragraph type="secondary" style={{ marginTop: 16, marginBottom: 8, fontSize: 12 }}>
           Tài khoản demo: admin / letan1 / bs01 / duoc1 / bn01 — mật khẩu Demo@123
         </Paragraph>
+        <div style={{ textAlign: 'center', fontSize: 13 }}>
+          Chưa có tài khoản bệnh nhân? <Link to="/register">Đăng ký ngay</Link>
+        </div>
       </Card>
     </div>
   );
