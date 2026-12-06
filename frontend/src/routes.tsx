@@ -4,7 +4,10 @@ import ProtectedRoute from '@/auth/ProtectedRoute';
 import PlaceholderPage from '@/components/PlaceholderPage';
 import AdminPage from '@/features/admin/AdminPage';
 import LoginPage from '@/features/auth/LoginPage';
+import { BillingPage } from '@/features/billing';
 import DashboardPage from '@/features/dashboard/DashboardPage';
+import { LinkPatientPage, PatientsPage, RegisterPage } from '@/features/patients';
+import { MyHistoryPage, VisitDetailPage } from '@/features/portal';
 import PatientLayout from '@/layouts/PatientLayout';
 import StaffLayout from '@/layouts/StaffLayout';
 import NotFoundPage from '@/pages/NotFoundPage';
@@ -24,18 +27,6 @@ const PLACEHOLDER_ROUTES: PlaceholderRoute[] = [
     path: 'reception',
     title: 'Hàng chờ tiếp đón',
     owner: 'TV2',
-    roles: [Role.Receptionist, Role.Admin],
-  },
-  {
-    path: 'patients',
-    title: 'Hồ sơ bệnh nhân',
-    owner: 'TV3',
-    roles: [Role.Receptionist, Role.Admin],
-  },
-  {
-    path: 'billing',
-    title: 'Viện phí & thanh toán',
-    owner: 'TV3',
     roles: [Role.Receptionist, Role.Admin],
   },
   {
@@ -74,12 +65,6 @@ const PLACEHOLDER_ROUTES: PlaceholderRoute[] = [
     owner: 'TV2',
     roles: [Role.Patient],
   },
-  {
-    path: 'my-history',
-    title: 'Lịch sử khám',
-    owner: 'TV3',
-    roles: [Role.Patient],
-  },
 ];
 
 function HomeRedirect() {
@@ -96,6 +81,7 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
 
       <Route
         element={
@@ -118,6 +104,54 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={[Role.Admin]}>
               <AdminPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="patients"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Receptionist, Role.Admin]}>
+              <PatientsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="billing"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Receptionist, Role.Admin]}>
+              <BillingPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="my-history"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Patient]}>
+              <MyHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="my-history/:patientId"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Patient, Role.Doctor, Role.Admin]}>
+              <MyHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="my-history/visits/:medicalRecordId"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Patient, Role.Doctor, Role.Admin]}>
+              <VisitDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="link-patient"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Patient]}>
+              <LinkPatientPage />
             </ProtectedRoute>
           }
         />
