@@ -26,4 +26,3 @@ const options: DataSourceOptions = {
  */
 export const AppDataSource = new DataSource(options);
 
-export default AppDataSource;
