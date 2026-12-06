@@ -4,6 +4,7 @@ import ProtectedRoute from '@/auth/ProtectedRoute';
 import PlaceholderPage from '@/components/PlaceholderPage';
 import AdminPage from '@/features/admin/AdminPage';
 import LoginPage from '@/features/auth/LoginPage';
+import { BillingPage } from '@/features/billing';
 import DashboardPage from '@/features/dashboard/DashboardPage';
 import PatientLayout from '@/layouts/PatientLayout';
 import StaffLayout from '@/layouts/StaffLayout';
@@ -29,12 +30,6 @@ const PLACEHOLDER_ROUTES: PlaceholderRoute[] = [
   {
     path: 'patients',
     title: 'Hồ sơ bệnh nhân',
-    owner: 'TV3',
-    roles: [Role.Receptionist, Role.Admin],
-  },
-  {
-    path: 'billing',
-    title: 'Viện phí & thanh toán',
     owner: 'TV3',
     roles: [Role.Receptionist, Role.Admin],
   },
@@ -118,6 +113,14 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={[Role.Admin]}>
               <AdminPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="billing"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Receptionist, Role.Admin]}>
+              <BillingPage />
             </ProtectedRoute>
           }
         />
