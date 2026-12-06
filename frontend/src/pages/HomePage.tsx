@@ -1,16 +1,5 @@
 import { ReloadOutlined } from '@ant-design/icons';
-import {
-  Alert,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Row,
-  Space,
-  Spin,
-  Tag,
-  Typography,
-} from 'antd';
+import { Alert, Button, Card, Col, Descriptions, Row, Space, Spin, Tag, Typography } from 'antd';
 import type { DescriptionsProps } from 'antd';
 import { useHealthQuery } from '@/shared/api/health.api';
 import { formatDateTime } from '@/shared/utils/format';

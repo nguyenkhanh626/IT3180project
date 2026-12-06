@@ -11,8 +11,8 @@ body,
 body {
   margin: 0;
   font-family:
-    'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif,
-    'Apple Color Emoji', 'Segoe UI Emoji';
+    'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif, 'Apple Color Emoji',
+    'Segoe UI Emoji';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background: #f5f5f5;
@@ -28,4 +28,29 @@ body {
   font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.5px;
+}
+
+/* Chỉ in vùng nội dung PrintLayout khi bấm Ctrl+P */
+@media print {
+  body {
+    background: #fff;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-layout,
+  .print-layout * {
+    visibility: visible;
+  }
+
+  .print-layout {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    padding: 0;
+  }
 }

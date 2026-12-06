@@ -17,9 +17,8 @@ export default function MainLayout() {
   const { token } = theme.useToken();
 
   const selectedKey = useMemo(() => {
-    const matched = MENU_ITEMS.filter(
-      (item): item is NonNullable<typeof item> & { key: string } =>
-        Boolean(item && typeof item.key === 'string' && item.key !== '/'),
+    const matched = MENU_ITEMS.filter((item): item is NonNullable<typeof item> & { key: string } =>
+      Boolean(item && typeof item.key === 'string' && item.key !== '/'),
     ).find((item) => location.pathname.startsWith(item.key));
     return matched?.key ?? '/';
   }, [location.pathname]);

@@ -6,6 +6,7 @@ import configuration, { DatabaseConfig } from './config/configuration';
 import { CommonModule } from './common/common.module';
 import { SnakeNamingStrategy } from './database/snake-naming.strategy';
 import { HealthModule } from './health/health.module';
+import { AuthModule } from './modules/auth/auth.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { HealthModule } from './health/health.module';
     }),
     CommonModule,
     HealthModule,
+    AuthModule,
   ],
 })
 export class AppModule {}

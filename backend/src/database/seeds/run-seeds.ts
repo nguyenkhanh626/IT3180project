@@ -1,0 +1,39 @@
+import 'reflect-metadata';
+import { DataSource } from 'typeorm';
+import { AppDataSource } from '../data-source';
+import { seed as seedUsers } from './01-users.seed';
+
+type SeedFn = (dataSource: DataSource) => Promise<void>;
+
+interface SeedDefinition {
+  name: string;
+  run: SeedFn;
+}
+
+/**
+ * Danh sach seed chay lan luot theo ten file.
+ * TV2-TV5 them file seed cho bang cua minh vao day (02-catalog, 03-doctors, ...).
+ */
+const SEEDS: SeedDefinition[] = [{ name: '01-users', run: seedUsers }];
+
+async function main(): Promise<void> {
+  try {
+    await AppDataSource.initialize();
+
+    for (const item of SEEDS) {
+      console.log(`[seed] -> ${item.name}`);
+      await item.run(AppDataSource);
+    }
+
+    console.log('[seed] Hoan tat.');
+  } finally {
+    if (AppDataSource.isInitialized) {
+      await AppDataSource.destroy();
+    }
+  }
+}
+
+void main().catch((error: unknown) => {
+  console.error('[seed] That bai:', error);
+  process.exitCode = 1;
+});
