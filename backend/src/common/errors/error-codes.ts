@@ -1,0 +1,21 @@
+/**
+ * Ma loi nghiep vu dung chung, tra ve client trong { code, message }.
+ * Quy uoc SCREAMING_SNAKE_CASE; module nao co ma rieng thi bo sung vao day.
+ */
+export const ErrorCodes = {
+  UNAUTHORIZED: 'UNAUTHORIZED',
+  FORBIDDEN: 'FORBIDDEN',
+  NOT_FOUND: 'NOT_FOUND',
+  VALIDATION_ERROR: 'VALIDATION_ERROR',
+  INTERNAL_SERVER_ERROR: 'INTERNAL_SERVER_ERROR',
+  INVALID_TRANSITION: 'INVALID_TRANSITION',
+  SLOT_TAKEN: 'SLOT_TAKEN',
+  PATIENT_NOT_FOUND: 'PATIENT_NOT_FOUND',
+  ACCOUNT_INACTIVE: 'ACCOUNT_INACTIVE',
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  TOKEN_INVALID: 'TOKEN_INVALID',
+  TOKEN_REVOKED: 'TOKEN_REVOKED',
+  RESOURCE_NOT_FOUND: 'RESOURCE_NOT_FOUND',
+} as const;
+
+export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];

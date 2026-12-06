@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AppError } from '../errors/app-error';
+import { ErrorCodes } from '../errors/error-codes';
 
 export interface ErrorResponseBody {
   code: string;
@@ -56,7 +57,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return {
         status,
         body: {
-          code: status === HttpStatus.BAD_REQUEST ? 'VALIDATION_ERROR' : this.defaultCode(status),
+          code:
+            status === HttpStatus.BAD_REQUEST
+              ? ErrorCodes.VALIDATION_ERROR
+              : this.defaultCode(status),
           message,
         },
       };
@@ -65,7 +69,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       body: {
-        code: 'INTERNAL_SERVER_ERROR',
+        code: ErrorCodes.INTERNAL_SERVER_ERROR,
         message: 'He thong gap loi, vui long thu lai sau.',
       },
     };

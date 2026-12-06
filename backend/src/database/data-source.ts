@@ -14,9 +14,13 @@ const options: DataSourceOptions = {
   username: process.env.DB_USERNAME ?? 'hospital',
   password: process.env.DB_PASSWORD ?? 'hospital_secret',
   database: process.env.DB_NAME ?? 'hospital_db',
-  entities: ['src/**/*.entity.ts'],
-  migrations: ['src/database/migrations/*.ts'],
+  // Duong dan tuong doi theo __dirname de chay duoc ca 2 truong hop:
+  //   local  : ts-node -> src/**/*.entity.ts, src/database/migrations/*.ts
+  //   Docker : node    -> dist/**/*.entity.js, dist/database/migrations/*.js
+  entities: [__dirname + '/../**/*.entity{.ts,.js}'],
+  migrations: [__dirname + '/migrations/*{.ts,.js}'],
   namingStrategy: new SnakeNamingStrategy(),
+  // Schema duoc quan ly bang migration, khong bao gio bat synchronize.
   synchronize: false,
   logging: process.env.DB_LOGGING === 'true',
 };
@@ -25,4 +29,3 @@ const options: DataSourceOptions = {
  * DataSource dung cho TypeORM CLI (migration:generate / migration:run / migration:revert).
  */
 export const AppDataSource = new DataSource(options);
-

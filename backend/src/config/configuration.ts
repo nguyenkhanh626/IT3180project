@@ -15,6 +15,13 @@ export interface SwaggerConfig {
   version: string;
 }
 
+export interface JwtConfig {
+  accessSecret: string;
+  accessTtl: string;
+  refreshSecret: string;
+  refreshTtl: string;
+}
+
 export interface AppConfiguration {
   env: string;
   port: number;
@@ -23,6 +30,7 @@ export interface AppConfiguration {
   corsOrigin: boolean | string[];
   database: DatabaseConfig;
   swagger: SwaggerConfig;
+  jwt: JwtConfig;
 }
 
 const toInt = (value: string | undefined, fallback: number): number => {
@@ -67,5 +75,11 @@ export default (): AppConfiguration => ({
     title: 'API He thong Quan ly Kham Chua Benh',
     description: 'Tai lieu API backend NestJS cho he thong quan ly kham chua benh (IT3180).',
     version: process.env.APP_VERSION ?? '0.1.0',
+  },
+  jwt: {
+    accessSecret: process.env.JWT_ACCESS_SECRET ?? 'dev_access_secret_change_me',
+    accessTtl: process.env.JWT_ACCESS_TTL ?? '15m',
+    refreshSecret: process.env.JWT_REFRESH_SECRET ?? 'dev_refresh_secret_change_me',
+    refreshTtl: process.env.JWT_REFRESH_TTL ?? '7d',
   },
 });

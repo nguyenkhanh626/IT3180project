@@ -15,8 +15,7 @@ export class SnakeNamingStrategy extends DefaultNamingStrategy implements Naming
     customName: string | undefined,
     embeddedPrefixes: string[],
   ): string {
-    const prefix =
-      embeddedPrefixes.length > 0 ? `${snakeCase(embeddedPrefixes.join('_'))}_` : '';
+    const prefix = embeddedPrefixes.length > 0 ? `${snakeCase(embeddedPrefixes.join('_'))}_` : '';
 
     return `${prefix}${customName ?? snakeCase(propertyName)}`;
   }

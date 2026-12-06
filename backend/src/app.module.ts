@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
 import configuration, { DatabaseConfig } from './config/configuration';
+import { CommonModule } from './common/common.module';
 import { SnakeNamingStrategy } from './database/snake-naming.strategy';
 import { HealthModule } from './health/health.module';
 
@@ -30,15 +31,19 @@ import { HealthModule } from './health/health.module';
           username: database.username,
           password: database.password,
           database: database.name,
+          // Ho tro ca local (src/**/*.entity.ts) va Docker production (dist/**/*.entity.js).
           entities: [join(__dirname, '**', '*.entity.{ts,js}')],
           migrations: [join(__dirname, 'database', 'migrations', '*.{ts,js}')],
           autoLoadEntities: true,
           namingStrategy: new SnakeNamingStrategy(),
-          synchronize: database.synchronize,
+          // Schema chi thay doi qua migration (TV1-02) => luon tat synchronize,
+          // ke ca khi bien moi truong DB_SYNCHRONIZE bi bat, de tranh DB lech migration.
+          synchronize: false,
           logging,
         };
       },
     }),
+    CommonModule,
     HealthModule,
   ],
 })
