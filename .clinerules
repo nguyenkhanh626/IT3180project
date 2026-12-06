@@ -1,0 +1,9 @@
+- Trả lời ngắn gọn bằng tiếng Việt, tập trung thẳng vào code, không giải thích dài dòng.
+- Tuân thủ kiến trúc dự án:
+  + Backend: NestJS 10 + TypeORM + PostgreSQL 16 (bảng/cột snake_case, TS camelCase, class PascalCase, prefix /api).
+  + Frontend: React 18 + TypeScript + Vite + Ant Design 5 + React Query + React Router (KHÔNG dùng Redux hay Tailwind).
+- Quy tắc bắt buộc:
+  + Mọi lỗi nghiệp vụ ném AppError(code, message, httpStatus), định dạng trả về {code, message}.
+  + Cột tiền NUMERIC(12,0) dùng transformer chuyển sang number. Múi giờ Asia/Ho_Chi_Minh.
+  + Enum đặt tại backend/src/common/enums và đồng bộ sang frontend/src/shared/types/enums.ts.
+- Trước khi chạy các lệnh nặng như npm install hay docker compose, hãy hỏi xác nhận.
