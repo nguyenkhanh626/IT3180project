@@ -1,12 +1,11 @@
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { PlusOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   App as AntdApp,
   Button,
   Card,
   DatePicker,
-  Form,
   Input,
-  Modal,
   Popconfirm,
   Select,
   Space,
@@ -15,30 +14,16 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useCallback, useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   type AppointmentItem,
   cancelAppointment,
   checkInAppointment,
   confirmAppointment,
-  createWalkInAppointment,
   fetchAppointments,
 } from '@/shared/api/appointments.api';
-import { type DoctorSummary, fetchDoctors } from '@/shared/api/doctors.api';
-import { http } from '@/shared/api/http';
-
-interface PatientOption {
-  id: string;
-  fullName?: string;
-  code?: string;
-  phone?: string;
-}
-
-interface WalkInFormValues {
-  patientId: string;
-  doctorId: string;
-  reason?: string;
-}
+import { fetchDoctors } from '@/shared/api/doctors.api';
+import { WalkInModal } from './WalkInModal';
 
 const STATUS_COLOR: Record<string, string> = {
   pending: 'gold',
@@ -60,143 +45,173 @@ const STATUS_LABEL: Record<string, string> = {
   no_show: 'Vắng mặt',
 };
 
+const SOURCE_LABEL: Record<string, { text: string; color: string }> = {
+  online: { text: 'Đặt online', color: 'geekblue' },
+  walk_in: { text: 'Vãng lai', color: 'orange' },
+};
+
 export function ReceptionQueuePage() {
   const { message } = AntdApp.useApp();
-  const [walkInForm] = Form.useForm<WalkInFormValues>();
+  const queryClient = useQueryClient();
 
   const [selectedDate, setSelectedDate] = useState<Dayjs>(dayjs());
-  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
-  const [loading, setLoading] = useState(false);
-
+  const [selectedDoctorId, setSelectedDoctorId] = useState<string | undefined>(undefined);
+  const [selectedStatus, setSelectedStatus] = useState<string | undefined>(undefined);
+  const [keyword, setKeyword] = useState('');
   const [walkInOpen, setWalkInOpen] = useState(false);
-  const [submittingWalkIn, setSubmittingWalkIn] = useState(false);
-  const [patients, setPatients] = useState<PatientOption[]>([]);
-  const [doctors, setDoctors] = useState<DoctorSummary[]>([]);
 
-  const loadQueue = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await fetchAppointments(selectedDate.format('YYYY-MM-DD'));
-      setAppointments(Array.isArray(data) ? data : []);
-    } catch {
-      message.error('Không tải được danh sách hàng chờ tiếp đón.');
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedDate, message]);
+  const dateStr = selectedDate.format('YYYY-MM-DD');
 
-  useEffect(() => {
-    void loadQueue();
-  }, [loadQueue]);
+  const { data: doctors = [] } = useQuery({
+    queryKey: ['doctors'],
+    queryFn: () => fetchDoctors(),
+  });
 
-  const openWalkInModal = async () => {
-    setWalkInOpen(true);
-    try {
-      const [docList, patientRes] = await Promise.all([
-        fetchDoctors(),
-        http.get('/patients'),
-      ]);
-      setDoctors(docList);
-      const rawPatients = patientRes.data?.data ?? patientRes.data?.items ?? patientRes.data ?? [];
-      setPatients(Array.isArray(rawPatients) ? rawPatients : []);
-    } catch {
-      message.error('Không tải được danh sách bệnh nhân hoặc bác sĩ.');
-    }
-  };
+  const {
+    data: appointments = [],
+    isLoading,
+    isFetching,
+    refetch,
+  } = useQuery({
+    queryKey: ['reception-appointments', dateStr, selectedDoctorId, selectedStatus],
+    queryFn: () =>
+      fetchAppointments({
+        date: dateStr,
+        doctorId: selectedDoctorId,
+        status: selectedStatus,
+      }),
+    refetchInterval: 10_000,
+  });
 
-  const handleConfirm = async (id: string) => {
-    try {
-      await confirmAppointment(id);
+  const invalidateQueue = () =>
+    queryClient.invalidateQueries({ queryKey: ['reception-appointments'] });
+
+  const confirmMutation = useMutation({
+    mutationFn: (id: string) => confirmAppointment(id),
+    onSuccess: () => {
       message.success('Đã xác nhận lịch hẹn.');
-      await loadQueue();
-    } catch {
+      void invalidateQueue();
+    },
+    onError: () => {
       message.error('Xác nhận lịch hẹn thất bại.');
-    }
-  };
+    },
+  });
 
-  const handleCheckIn = async (id: string) => {
-    try {
-      const updated = await checkInAppointment(id);
-      message.success(`Check-in thành công — STT: ${updated.queueNumber ?? ''}`);
-      await loadQueue();
-    } catch (err: unknown) {
+  const checkInMutation = useMutation({
+    mutationFn: (id: string) => checkInAppointment(id),
+    onSuccess: (updated) => {
+      message.success(`Check-in thành công — STT #${updated.queueNumber ?? ''}`);
+      void invalidateQueue();
+    },
+    onError: (err: unknown) => {
       const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data
         ?.message;
       message.error(apiMsg || 'Check-in thất bại.');
-    }
-  };
+    },
+  });
 
-  const handleCancel = async (id: string) => {
-    try {
-      await cancelAppointment(id, 'Hủy tại quầy tiếp đón');
+  const cancelMutation = useMutation({
+    mutationFn: (id: string) => cancelAppointment(id, 'Hủy tại quầy tiếp đón'),
+    onSuccess: () => {
       message.success('Đã hủy lịch hẹn.');
-      await loadQueue();
-    } catch {
+      void invalidateQueue();
+    },
+    onError: () => {
       message.error('Hủy lịch hẹn thất bại.');
-    }
-  };
+    },
+  });
 
-  const handleCreateWalkIn = async (values: WalkInFormValues) => {
-    setSubmittingWalkIn(true);
-    try {
-      const created = await createWalkInAppointment({
-        patientId: values.patientId,
-        doctorId: values.doctorId,
-        appointmentDate: selectedDate.format('YYYY-MM-DD'),
-        reason: values.reason,
-      });
-      message.success(`Đã tiếp đón vãng lai — STT: ${created.queueNumber ?? ''}`);
-      walkInForm.resetFields();
-      setWalkInOpen(false);
-      await loadQueue();
-    } catch (err: unknown) {
-      const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data
-        ?.message;
-      message.error(apiMsg || 'Tạo lượt khám vãng lai thất bại.');
-    } finally {
-      setSubmittingWalkIn(false);
-    }
-  };
+  const filteredAppointments = useMemo(() => {
+    const q = keyword.trim().toLowerCase();
+    if (!q) return appointments;
+    return appointments.filter((item) => {
+      const phone = item.patient?.phone?.toLowerCase() ?? '';
+      const cccd =
+        item.patient?.cccd?.toLowerCase() ??
+        item.patient?.identityNumber?.toLowerCase() ??
+        '';
+      const name =
+        item.patient?.fullName?.toLowerCase() ??
+        item.patientInfo?.name?.toLowerCase() ??
+        '';
+      const code =
+        item.patient?.code?.toLowerCase() ??
+        item.patientInfo?.code?.toLowerCase() ??
+        '';
+      return (
+        phone.includes(q) ||
+        cccd.includes(q) ||
+        name.includes(q) ||
+        code.includes(q)
+      );
+    });
+  }, [appointments, keyword]);
 
-  const columns: ColumnsType<AppointmentItem & { patient?: PatientOption }> = [
+  const columns: ColumnsType<AppointmentItem> = [
     {
-      title: 'STT',
-      dataIndex: 'queueNumber',
-      key: 'queueNumber',
-      width: 75,
-      render: (num: number | null) => (num ? <Tag color="purple">#{num}</Tag> : '—'),
+      title: 'Giờ',
+      key: 'time',
+      width: 120,
+      render: (_, record) =>
+        record.startTime
+          ? `${record.startTime.slice(0, 5)}${record.endTime ? ` - ${record.endTime.slice(0, 5)}` : ''}`
+          : '—',
     },
     {
-      title: 'Giờ hẹn',
-      key: 'slot',
-      render: (_, record) =>
-        record.startTime ? (
-          `${record.startTime.slice(0, 5)} - ${record.endTime?.slice(0, 5) ?? ''}`
-        ) : (
-          <Tag color="orange">Vãng lai</Tag>
-        ),
+      title: 'Số thứ tự',
+      dataIndex: 'queueNumber',
+      key: 'queueNumber',
+      width: 100,
+      render: (num: number | null) => (num ? <Tag color="purple">#{num}</Tag> : '—'),
     },
     {
       title: 'Bệnh nhân',
       key: 'patient',
-      render: (_, record) =>
-        record.patient?.fullName ?? record.patient?.code ?? record.patientId,
+      render: (_, record) => {
+        const name =
+          record.patient?.fullName ?? record.patientInfo?.name ?? record.patientId;
+        const code = record.patient?.code ?? record.patientInfo?.code;
+        const phone = record.patient?.phone;
+        const cccd = record.patient?.cccd ?? record.patient?.identityNumber;
+        return (
+          <div>
+            <div>
+              <strong>{name}</strong> {code ? <Tag>{code}</Tag> : null}
+            </div>
+            {phone || cccd ? (
+              <div style={{ fontSize: 12, color: '#666' }}>
+                {phone ? `SĐT: ${phone}` : ''}
+                {phone && cccd ? ' • ' : ''}
+                {cccd ? `CCCD: ${cccd}` : ''}
+              </div>
+            ) : null}
+          </div>
+        );
+      },
     },
     {
       title: 'Bác sĩ',
       key: 'doctor',
-      render: (_, record) =>
-        record.doctor?.user?.fullName ?? record.doctor?.user?.username ?? record.doctorId,
-    },
-    {
-      title: 'Chuyên khoa',
-      key: 'specialty',
-      render: (_, record) => record.doctor?.specialty?.name ?? '—',
+      render: (_, record) => (
+        <div>
+          <div>
+            {record.doctor?.user?.fullName ??
+              record.doctor?.user?.username ??
+              record.doctorId}
+          </div>
+          {record.doctor?.specialty?.name ? (
+            <div style={{ fontSize: 12, color: '#666' }}>
+              {record.doctor.specialty.name}
+            </div>
+          ) : null}
+        </div>
+      ),
     },
     {
       title: 'Trạng thái',
       dataIndex: 'status',
       key: 'status',
+      width: 130,
       render: (status: string) => (
         <Tag color={STATUS_COLOR[status] ?? 'default'}>
           {STATUS_LABEL[status] ?? status}
@@ -204,26 +219,48 @@ export function ReceptionQueuePage() {
       ),
     },
     {
+      title: 'Nguồn',
+      dataIndex: 'source',
+      key: 'source',
+      width: 110,
+      render: (source: string) => {
+        const info = SOURCE_LABEL[source] ?? { text: source || '—', color: 'default' };
+        return <Tag color={info.color}>{info.text}</Tag>;
+      },
+    },
+    {
       title: 'Thao tác',
       key: 'actions',
+      width: 220,
       render: (_, record) => (
-        <Space>
+        <Space size="small">
           {record.status === 'pending' ? (
-            <Button size="small" onClick={() => void handleConfirm(record.id)}>
+            <Button
+              size="small"
+              loading={confirmMutation.isPending}
+              onClick={() => confirmMutation.mutate(record.id)}
+            >
               Xác nhận
             </Button>
           ) : null}
           {record.status === 'pending' || record.status === 'confirmed' ? (
-            <Button type="primary" size="small" onClick={() => void handleCheckIn(record.id)}>
+            <Button
+              type="primary"
+              size="small"
+              loading={checkInMutation.isPending}
+              onClick={() => checkInMutation.mutate(record.id)}
+            >
               Check-in
             </Button>
           ) : null}
-          {record.status !== 'cancelled' && record.status !== 'completed' ? (
+          {record.status !== 'cancelled' &&
+          record.status !== 'completed' &&
+          record.status !== 'no_show' ? (
             <Popconfirm
               title="Hủy lịch hẹn này?"
-              onConfirm={() => void handleCancel(record.id)}
+              onConfirm={() => cancelMutation.mutate(record.id)}
             >
-              <Button danger size="small">
+              <Button danger size="small" loading={cancelMutation.isPending}>
                 Hủy
               </Button>
             </Popconfirm>
@@ -237,7 +274,16 @@ export function ReceptionQueuePage() {
     <Card
       title="Hàng chờ tiếp đón"
       extra={
-        <Space>
+        <Space wrap>
+          <Input
+            allowClear
+            autoFocus
+            prefix={<SearchOutlined />}
+            placeholder="Tìm nhanh SĐT / CCCD / Tên BN..."
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            style={{ width: 240 }}
+          />
           <DatePicker
             value={selectedDate}
             onChange={(val) => {
@@ -246,75 +292,64 @@ export function ReceptionQueuePage() {
             format="YYYY-MM-DD"
             allowClear={false}
           />
-          <Button icon={<ReloadOutlined />} onClick={() => void loadQueue()}>
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="Lọc theo bác sĩ"
+            value={selectedDoctorId}
+            onChange={(val) => setSelectedDoctorId(val)}
+            style={{ width: 200 }}
+            options={doctors.map((d) => ({
+              value: d.id,
+              label: d.user?.fullName ?? d.licenseNumber,
+            }))}
+          />
+          <Select
+            allowClear
+            placeholder="Trạng thái"
+            value={selectedStatus}
+            onChange={(val) => setSelectedStatus(val)}
+            style={{ width: 155 }}
+            options={Object.entries(STATUS_LABEL).map(([value, label]) => ({
+              value,
+              label,
+            }))}
+          />
+          <Button
+            icon={<ReloadOutlined />}
+            loading={isFetching && !isLoading}
+            onClick={() => void refetch()}
+          >
             Làm mới
           </Button>
           <Button
             type="primary"
             icon={<PlusOutlined />}
-            onClick={() => void openWalkInModal()}
+            onClick={() => setWalkInOpen(true)}
           >
-            Tiếp đón vãng lai
+            Tiếp nhận vãng lai
           </Button>
         </Space>
       }
     >
       <Table
         rowKey="id"
-        loading={loading}
+        loading={isLoading}
         columns={columns}
-        dataSource={appointments}
+        dataSource={filteredAppointments}
         pagination={{ pageSize: 10 }}
       />
 
-      <Modal
-        title="Tiếp đón bệnh nhân vãng lai"
+      <WalkInModal
         open={walkInOpen}
-        confirmLoading={submittingWalkIn}
-        onCancel={() => {
-          setWalkInOpen(false);
-          walkInForm.resetFields();
+        appointmentDate={dateStr}
+        doctors={doctors}
+        onClose={() => setWalkInOpen(false)}
+        onSuccess={() => {
+          void invalidateQueue();
         }}
-        onOk={() => walkInForm.submit()}
-        okText="Check-in & Cấp STT"
-        cancelText="Đóng"
-      >
-        <Form form={walkInForm} layout="vertical" onFinish={handleCreateWalkIn}>
-          <Form.Item
-            name="patientId"
-            label="Bệnh nhân"
-            rules={[{ required: true, message: 'Vui lòng chọn bệnh nhân' }]}
-          >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder="Chọn hồ sơ bệnh nhân"
-              options={patients.map((p) => ({
-                value: p.id,
-                label: `${p.fullName ?? p.id}${p.code ? ` (${p.code})` : ''}${p.phone ? ` - ${p.phone}` : ''}`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item
-            name="doctorId"
-            label="Bác sĩ khám"
-            rules={[{ required: true, message: 'Vui lòng chọn bác sĩ' }]}
-          >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder="Chọn bác sĩ"
-              options={doctors.map((d) => ({
-                value: d.id,
-                label: `${d.user?.fullName ?? d.licenseNumber}${d.specialty?.name ? ` - ${d.specialty.name}` : ''}`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item name="reason" label="Lý do khám">
-            <Input.TextArea rows={2} placeholder="Ví dụ: Khám triệu chứng cấp tính..." />
-          </Form.Item>
-        </Form>
-      </Modal>
+      />
     </Card>
   );
 }
