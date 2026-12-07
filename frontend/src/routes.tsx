@@ -14,7 +14,7 @@ import StaffLayout from '@/layouts/StaffLayout';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { defaultPathForRole } from '@/shared/constants/navigation';
 import { Role } from '@/shared/types/enums';
-import { ReceptionQueuePage } from './features/appointments/ReceptionQueuePage';
+import { ReceptionQueuePage } from '@/features/appointments/ReceptionQueuePage';
 
 interface PlaceholderRoute {
   path: string;
