@@ -117,3 +117,7 @@ export interface AppointmentItem {
   };
 }
 
+export async function noShowAppointment(id: string): Promise<AppointmentItem> {
+  const res = await http.patch(`/appointments/${id}/no-show`);
+  return res.data?.data ?? res.data;
+}

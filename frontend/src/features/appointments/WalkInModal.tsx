@@ -32,8 +32,14 @@ export function WalkInModal({
   const handleFinish = async (values: WalkInFormValues) => {
     setSubmitting(true);
     try {
+      const rawPatientId = values.patientId as unknown;
+      const resolvedPatientId =
+        typeof rawPatientId === 'string'
+          ? rawPatientId
+          : (rawPatientId as { id?: string } | null | undefined)?.id ?? '';
+
       const created = await createWalkInAppointment({
-        patientId: values.patientId,
+        patientId: resolvedPatientId,
         doctorId: values.doctorId,
         appointmentDate,
         reason: values.reason,

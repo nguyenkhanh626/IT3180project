@@ -21,6 +21,7 @@ import {
   checkInAppointment,
   confirmAppointment,
   fetchAppointments,
+  noShowAppointment,
 } from '@/shared/api/appointments.api';
 import { fetchDoctors } from '@/shared/api/doctors.api';
 import { WalkInModal } from './WalkInModal';
@@ -118,6 +119,19 @@ export function ReceptionQueuePage() {
     },
     onError: () => {
       message.error('Hủy lịch hẹn thất bại.');
+    },
+  });
+
+  const noShowMutation = useMutation({
+    mutationFn: (id: string) => noShowAppointment(id),
+    onSuccess: () => {
+      message.success('Đã đánh dấu vắng mặt (no-show).');
+      void invalidateQueue();
+    },
+    onError: (err: unknown) => {
+      const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data
+        ?.message;
+      message.error(apiMsg || 'Không thể đánh dấu no-show.');
     },
   });
 
@@ -231,9 +245,9 @@ export function ReceptionQueuePage() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 220,
+      width: 260,
       render: (_, record) => (
-        <Space size="small">
+        <Space size="small" wrap>
           {record.status === 'pending' ? (
             <Button
               size="small"
@@ -252,6 +266,16 @@ export function ReceptionQueuePage() {
             >
               Check-in
             </Button>
+          ) : null}
+          {record.status === 'confirmed' ? (
+            <Popconfirm
+              title="Đánh dấu bệnh nhân vắng mặt (no-show)?"
+              onConfirm={() => noShowMutation.mutate(record.id)}
+            >
+              <Button size="small" loading={noShowMutation.isPending}>
+                No-show
+              </Button>
+            </Popconfirm>
           ) : null}
           {record.status !== 'cancelled' &&
           record.status !== 'completed' &&

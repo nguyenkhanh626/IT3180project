@@ -495,4 +495,57 @@ export class AppointmentsService {
 
     return this.appointmentRepo.save(walkIn);
   }
+
+  private isAppointmentPastTime(appointment: Appointment): boolean {
+    if (!appointment.startTime) {
+      // Lịch không có giờ cụ thể: coi như đã qua nếu ngày khám nhỏ hơn hôm nay
+      const todayStr = new Date().toISOString().slice(0, 10);
+      return appointment.appointmentDate < todayStr;
+    }
+
+    const timeToCheck = appointment.endTime ?? appointment.startTime;
+    const [year, month, day] = appointment.appointmentDate.split('-').map(Number);
+    const [hours, minutes, seconds] = timeToCheck.split(':').map(Number);
+
+    const slotDateTime = new Date(
+      year,
+      (month ?? 1) - 1,
+      day ?? 1,
+      hours ?? 0,
+      minutes ?? 0,
+      seconds ?? 0,
+    );
+
+    return Date.now() > slotDateTime.getTime();
+  }
+
+  async markNoShow(id: string): Promise<Appointment> {
+    const appointment = await this.appointmentRepo.findOne({ where: { id } });
+    if (!appointment) {
+      throw new AppError(
+        ErrorCodes.NOT_FOUND ?? 'APPOINTMENT_NOT_FOUND',
+        'Không tìm thấy lịch hẹn',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    if ((appointment.status as AppointmentStatus) !== AppointmentStatus.Confirmed) {
+      throw new AppError(
+        'INVALID_APPOINTMENT_STATUS',
+        'Chỉ có thể đánh dấu vắng mặt (no-show) cho lịch hẹn đã xác nhận (confirmed)',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    if (!this.isAppointmentPastTime(appointment)) {
+      throw new AppError(
+        'APPOINTMENT_NOT_PAST_DUE',
+        'Chưa quá giờ khám, không thể đánh dấu no-show',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    appointment.status = AppointmentStatus.NoShow;
+    return this.appointmentRepo.save(appointment);
+  }
 }
