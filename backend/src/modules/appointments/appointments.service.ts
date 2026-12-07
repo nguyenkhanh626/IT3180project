@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Not, QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, Not, QueryFailedError, Repository } from 'typeorm';
 import {
   AppointmentSource,
   AppointmentStatus,
@@ -13,12 +13,31 @@ import { Doctor } from '../doctors/entities/doctor.entity';
 import { Patient } from '../patients/entities/patient.entity';
 import { CancelAppointmentDto } from './dto/cancel-appointment.dto';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
-import { Appointment } from './entities/appointment.entity';
 import { CreateWalkInDto } from './dto/create-walkin.dto';
+import { Appointment } from './entities/appointment.entity';
 
 interface AuthUserPayload {
   id: string;
   role: Role;
+}
+
+export interface FindAppointmentsQuery {
+  date?: string;
+  doctorId?: string;
+  status?: string;
+}
+
+function calcAgeFromDob(dob?: Date | string | null): number | null {
+  if (!dob) return null;
+  const birth = new Date(dob);
+  if (Number.isNaN(birth.getTime())) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - birth.getUTCFullYear();
+  const m = now.getUTCMonth() - birth.getUTCMonth();
+  if (m < 0 || (m === 0 && now.getUTCDate() < birth.getUTCDate())) {
+    age--;
+  }
+  return age;
 }
 
 function getWeekday1To7(dateStr: string): number {
@@ -176,18 +195,42 @@ export class AppointmentsService {
     }
   }
 
-  async findAll(currentUser: AuthUserPayload, date?: string): Promise<Appointment[]> {
+  async findAll(
+    currentUser: AuthUserPayload,
+    query: FindAppointmentsQuery = {},
+  ) {
     const qb = this.appointmentRepo
       .createQueryBuilder('appointment')
       .leftJoinAndSelect('appointment.doctor', 'doctor')
       .leftJoinAndSelect('doctor.user', 'doctorUser')
       .leftJoinAndSelect('doctor.specialty', 'specialty')
       .leftJoinAndSelect('appointment.patient', 'patient')
-      .orderBy('appointment.appointmentDate', 'DESC')
-      .addOrderBy('appointment.startTime', 'ASC');
+      .leftJoinAndSelect('patient.user', 'patientUser');
 
-    if (date) {
-      qb.andWhere('appointment.appointmentDate = :date', { date });
+    if (query.date) {
+      qb.andWhere('appointment.appointmentDate = :date', { date: query.date });
+    }
+
+    if (currentUser.role === Role.Doctor) {
+      const doctor = await this.doctorRepo.findOne({
+        where: { userId: currentUser.id },
+      });
+      if (!doctor) {
+        return [];
+      }
+      qb.andWhere('appointment.doctorId = :doctorId', { doctorId: doctor.id });
+    } else if (query.doctorId) {
+      qb.andWhere('appointment.doctorId = :doctorId', { doctorId: query.doctorId });
+    }
+
+    if (query.status) {
+      const statuses = query.status
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (statuses.length > 0) {
+        qb.andWhere('appointment.status IN (:...statuses)', { statuses });
+      }
     }
 
     if (currentUser.role === Role.Patient) {
@@ -198,7 +241,110 @@ export class AppointmentsService {
       qb.andWhere('appointment.patientId = :patientId', { patientId: patient.id });
     }
 
-    return qb.getMany();
+    qb.orderBy('appointment.queueNumber', 'ASC', 'NULLS LAST')
+      .addOrderBy('appointment.startTime', 'ASC', 'NULLS LAST');
+
+    const rows = await qb.getMany();
+
+    return rows.map((appt) => {
+      const p = appt.patient as
+        | (Patient & {
+            code?: string | null;
+            patientCode?: string | null;
+            fullName?: string | null;
+            dateOfBirth?: Date | string | null;
+            age?: number | null;
+            allergies?: string | null;
+            user?: { fullName?: string | null; username?: string | null };
+          })
+        | undefined;
+
+      const patientInfo = p
+        ? {
+            id: p.id,
+            name: p.fullName ?? p.user?.fullName ?? p.user?.username ?? null,
+            code: p.code ?? p.patientCode ?? null,
+            age: p.age ?? calcAgeFromDob(p.dateOfBirth),
+            allergies: p.allergies ?? null,
+          }
+        : null;
+
+      return {
+        ...appt,
+        patientInfo,
+      };
+    });
+  }
+
+  async markInProgress(
+    id: string,
+    doctorId: string,
+    manager?: EntityManager,
+  ): Promise<Appointment> {
+    const repo = manager
+      ? manager.getRepository(Appointment)
+      : this.appointmentRepo;
+
+    const appointment = await repo.findOne({ where: { id } });
+    if (!appointment) {
+      throw new AppError(
+        ErrorCodes.NOT_FOUND ?? 'APPOINTMENT_NOT_FOUND',
+        'Không tìm thấy lịch hẹn',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    if (appointment.doctorId !== doctorId) {
+      throw new AppError(
+        'FORBIDDEN_DOCTOR_APPOINTMENT',
+        'Lịch hẹn không thuộc bác sĩ phụ trách này',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+
+    if ((appointment.status as AppointmentStatus) !== AppointmentStatus.CheckedIn) {
+      throw new AppError(
+        'INVALID_APPOINTMENT_STATUS',
+        'Chỉ có thể chuyển sang đang khám khi lịch hẹn ở trạng thái checked_in',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    appointment.status = AppointmentStatus.InProgress;
+    return repo.save(appointment);
+  }
+
+  async markCompleted(
+    id: string,
+    manager?: EntityManager,
+  ): Promise<Appointment> {
+    const repo = manager
+      ? manager.getRepository(Appointment)
+      : this.appointmentRepo;
+
+    const appointment = await repo.findOne({ where: { id } });
+    if (!appointment) {
+      throw new AppError(
+        ErrorCodes.NOT_FOUND ?? 'APPOINTMENT_NOT_FOUND',
+        'Không tìm thấy lịch hẹn',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const currentStatus = appointment.status as AppointmentStatus;
+    if (
+      currentStatus !== AppointmentStatus.CheckedIn &&
+      currentStatus !== AppointmentStatus.InProgress
+    ) {
+      throw new AppError(
+        'INVALID_APPOINTMENT_STATUS',
+        'Chỉ có thể hoàn tất lịch hẹn đang checked_in hoặc in_progress',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    appointment.status = AppointmentStatus.Completed;
+    return repo.save(appointment);
   }
 
   async confirm(id: string): Promise<Appointment> {

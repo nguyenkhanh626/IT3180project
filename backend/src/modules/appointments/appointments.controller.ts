@@ -25,8 +25,10 @@ export class AppointmentsController {
   findAll(
     @CurrentUser() user: { id: string; role: Role },
     @Query('date') date?: string,
+    @Query('doctorId') doctorId?: string,
+    @Query('status') status?: string,
   ) {
-    return this.appointmentsService.findAll(user, date);
+    return this.appointmentsService.findAll(user, { date, doctorId, status });
   }
 
   @Roles(Role.Receptionist, Role.Admin)
