@@ -40,7 +40,6 @@ export function PatientDoctorBookingTab() {
   const { message } = AntdApp.useApp();
   const [form] = Form.useForm<BookingFormValues>();
 
-  const [specialties, setSpecialties] = useState<SpecialtyOption[]>([]);
   const [selectedSpecialtyId, setSelectedSpecialtyId] = useState<string | undefined>(undefined);
   const [searchKeyword, setSearchKeyword] = useState('');
 
@@ -62,7 +61,7 @@ export function PatientDoctorBookingTab() {
       .get('/catalog/specialties')
       .then((res) => {
         const list = res.data?.data ?? res.data ?? [];
-        setSpecialties(Array.isArray(list) ? list : []);
+        setAllSpecialties(Array.isArray(list) ? list : []);
       })
       .catch(() => {
         // Bỏ qua nếu endpoint chuyên khoa nằm ở đường dẫn khác hoặc đã lấy từ doctors.
