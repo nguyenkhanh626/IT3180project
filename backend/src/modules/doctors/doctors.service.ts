@@ -11,6 +11,37 @@ import { UpdateDoctorDto } from './dto/update-doctor.dto';
 import { UpdateDoctorSchedulesDto } from './dto/update-doctor-schedules.dto';
 import { DoctorSchedule } from './entities/doctor-schedule.entity';
 import { Doctor } from './entities/doctor.entity';
+import { Appointment } from '../appointments/entities/appointment.entity';
+
+function getWeekday1To7(dateStr: string): number {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
+  if (!match) {
+    throw new AppError(
+      'INVALID_DATE',
+      'Ngày phải có định dạng YYYY-MM-DD',
+      HttpStatus.BAD_REQUEST,
+    );
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const utcDate = new Date(Date.UTC(year, month, day));
+  if (
+    utcDate.getUTCFullYear() !== year ||
+    utcDate.getUTCMonth() !== month ||
+    utcDate.getUTCDate() !== day
+  ) {
+    throw new AppError('INVALID_DATE', 'Ngày không hợp lệ', HttpStatus.BAD_REQUEST);
+  }
+  const jsDay = utcDate.getUTCDay();
+  return jsDay === 0 ? 7 : jsDay;
+}
+
+function formatMinutesToHhMm(totalMinutes: number): string {
+  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, '0');
+  const mm = String(totalMinutes % 60).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
 
 function parseTimeToMinutes(value: string): number {
   const parts = value.split(':').map((item) => Number(item));
@@ -30,6 +61,8 @@ function normalizeTimeString(value: string): string {
 @Injectable()
 export class DoctorsService {
   constructor(
+    @InjectRepository(Appointment)
+private readonly appointmentRepo: Repository<Appointment>,
     @InjectRepository(Doctor)
     private readonly doctorRepo: Repository<Doctor>,
     @InjectRepository(DoctorSchedule)
@@ -252,5 +285,79 @@ export class DoctorsService {
 
       return manager.save(DoctorSchedule, entities);
     });
+  }
+
+  async getAvailableSlots(doctorId: string, date: string) {
+    await this.findOne(doctorId);
+    const weekday = getWeekday1To7(date);
+
+    const daySchedules = await this.scheduleRepo.find({
+      where: {
+        doctorId,
+        weekday,
+        isActive: true,
+      },
+      order: { startTime: 'ASC' },
+    });
+
+    if (daySchedules.length === 0) {
+      return [];
+    }
+
+    const bookedAppointments = await this.appointmentRepo.find({
+      where: { doctorId } as never,
+    });
+
+    const bookedRanges = bookedAppointments
+      .map((item) => item as unknown as Record<string, unknown>)
+      .filter((appt) => {
+        const status = String(appt.status ?? '').toLowerCase();
+        if (status === 'cancelled' || status === 'canceled') {
+          return false;
+        }
+        const rawDate = appt.appointmentDate ?? appt.date;
+        if (rawDate instanceof Date) {
+          return rawDate.toISOString().startsWith(date);
+        }
+        return String(rawDate ?? '').startsWith(date);
+      })
+      .map((appt) => {
+        const startRaw = String(appt.startTime ?? '00:00');
+        const endRaw = String(appt.endTime ?? '');
+        const startMin = parseTimeToMinutes(startRaw);
+        const endMin = endRaw ? parseTimeToMinutes(endRaw) : startMin + 30;
+        return { startMin, endMin };
+      });
+
+    const slots: Array<{
+      startTime: string;
+      endTime: string;
+      slotMinutes: number;
+    }> = [];
+
+    for (const schedule of daySchedules) {
+      const startMin = parseTimeToMinutes(schedule.startTime);
+      const endMin = parseTimeToMinutes(schedule.endTime);
+      const step = schedule.slotMinutes > 0 ? schedule.slotMinutes : 30;
+
+      for (let cursor = startMin; cursor + step <= endMin; cursor += step) {
+        const slotStart = cursor;
+        const slotEnd = cursor + step;
+
+        const isBooked = bookedRanges.some(
+          (range) => slotStart < range.endMin && slotEnd > range.startMin,
+        );
+
+        if (!isBooked) {
+          slots.push({
+            startTime: formatMinutesToHhMm(slotStart),
+            endTime: formatMinutesToHhMm(slotEnd),
+            slotMinutes: step,
+          });
+        }
+      }
+    }
+
+    return slots;
   }
 }

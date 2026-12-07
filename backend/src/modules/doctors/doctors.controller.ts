@@ -41,6 +41,15 @@ export class DoctorsController {
     return this.doctorsService.getSchedules(id);
   }
 
+  @Public()
+  @Get(':id/slots')
+  getAvailableSlots(
+    @Param('id') id: string,
+    @Query('date') date: string,
+  ) {
+    return this.doctorsService.getAvailableSlots(id, date);
+  }
+
   @Roles(Role.Admin)
   @Put(':id/schedules')
   updateSchedules(@Param('id') id: string, @Body() dto: UpdateDoctorSchedulesDto) {
