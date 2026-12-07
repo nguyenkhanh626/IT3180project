@@ -1,4 +1,4 @@
-import type { Role } from './enums';
+import type { Gender, InvoiceItemType, InvoiceStatus, PaymentMethod, Role } from './enums';
 
 /** Thông tin người dùng trả về từ /auth/me và /auth/login. */
 export interface UserProfile {
@@ -61,4 +61,188 @@ export interface UserListQuery {
   limit?: number;
   role?: Role;
   keyword?: string;
+}
+
+export interface PaginatedMetaResponse<T> {
+  data: T[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
+export interface Patient {
+  id: string;
+  patientCode: string;
+  userId: string | null;
+  fullName: string;
+  dob: string | null;
+  gender: Gender;
+  idCard: string | null;
+  phone: string | null;
+  address: string | null;
+  bloodType: string | null;
+  allergyNote: string | null;
+  insuranceCode: string | null;
+  insuranceRate: number;
+  insuranceExpiry: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface InvoiceDetailItem {
+  id: string;
+  invoiceId: string;
+  itemType: InvoiceItemType;
+  refId: string | null;
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+  insuranceAmount: number;
+  amount: number;
+}
+
+export interface InvoiceListItem {
+  id: string;
+  invoiceCode: string;
+  appointmentId: string;
+  status: InvoiceStatus;
+  subtotal: number;
+  insuranceAmount: number;
+  totalAmount: number;
+  paymentMethod: PaymentMethod | null;
+  paidAt: string | null;
+  createdAt: string;
+  patient: {
+    id: string;
+    patientCode: string;
+    fullName: string;
+    phone: string | null;
+  };
+}
+
+export interface Invoice {
+  id: string;
+  invoiceCode: string;
+  appointmentId: string;
+  status: InvoiceStatus;
+  subtotal: number;
+  insuranceAmount: number;
+  totalAmount: number;
+  paymentMethod: PaymentMethod | null;
+  paidAt: string | null;
+  cashierId: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  details?: InvoiceDetailItem[];
+  patient: {
+    id: string;
+    patientCode: string;
+    fullName: string;
+    dob: string | null;
+    phone: string | null;
+    address: string | null;
+    insuranceCode: string | null;
+    insuranceRate: number;
+  };
+  doctorName?: string | null;
+  specialtyName?: string | null;
+  cashierName?: string | null;
+}
+
+export interface PatientHistoryItem {
+  appointmentId: string;
+  appointmentDate: string;
+  doctorId: string;
+  doctorName: string;
+  specialtyId: string;
+  specialtyName: string;
+  icd10Code: string | null;
+  icd10Name: string | null;
+  conclusion: string | null;
+  invoiceStatus: InvoiceStatus | null;
+  invoiceTotalAmount: number | null;
+  medicalRecordId: string | null;
+  prescriptionId: string | null;
+  invoiceId: string | null;
+}
+
+export interface PrescriptionDetailItem {
+  id: string;
+  medicineId: string;
+  medicineName: string;
+  unit?: string;
+  quantity: number;
+  unitPrice?: number;
+  dosage?: string;
+  frequency?: string;
+  durationDays?: number;
+  instruction?: string;
+}
+
+export interface PrescriptionDetail {
+  id: string;
+  medicalRecordId: string;
+  status: string;
+  items?: PrescriptionDetailItem[];
+  details?: PrescriptionDetailItem[];
+}
+
+export interface MedicalRecordDetail {
+  id: string;
+  appointmentId: string;
+  patientId: string;
+  doctorId: string;
+  doctorName?: string;
+  specialtyName?: string;
+  temperature?: number | null;
+  temperatureC?: number | null;
+  bloodPressure?: string | null;
+  systolicBp?: number | null;
+  diastolicBp?: number | null;
+  heartRate?: number | null;
+  height?: number | null;
+  heightCm?: number | null;
+  weight?: number | null;
+  weightKg?: number | null;
+  bmi?: number | null;
+  symptoms?: string | null;
+  medicalHistory?: string | null;
+  icd10Code?: string | null;
+  icd10Name?: string | null;
+  diagnosisNote?: string | null;
+  conclusion?: string | null;
+  status: string;
+  finalizedAt?: string | null;
+  prescription?: PrescriptionDetail | null;
+}
+
+export interface RevenueByType {
+  consultation: number;
+  service: number;
+  medicine: number;
+}
+
+export interface DailyRevenueItem {
+  date: string;
+  invoiceCount: number;
+  subtotal: number;
+  insuranceAmount: number;
+  totalAmount: number;
+  byType: RevenueByType;
+}
+
+export interface RevenueReportResponse {
+  from: string;
+  to: string;
+  summary: {
+    invoiceCount: number;
+    subtotal: number;
+    insuranceAmount: number;
+    totalAmount: number;
+    byType: RevenueByType;
+  };
+  daily: DailyRevenueItem[];
 }

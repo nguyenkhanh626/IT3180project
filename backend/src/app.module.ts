@@ -7,6 +7,8 @@ import { CommonModule } from './common/common.module';
 import { SnakeNamingStrategy } from './database/snake-naming.strategy';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { InvoicesModule } from './modules/invoices/invoices.module';
+import { PatientsModule } from './modules/patients/patients.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -49,6 +51,8 @@ import { UsersModule } from './modules/users/users.module';
     HealthModule,
     AuthModule,
     UsersModule,
+    PatientsModule,
+    InvoicesModule,
   ],
 })
 export class AppModule {}

@@ -5,6 +5,7 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   Unique,
   UpdateDateColumn,
@@ -13,6 +14,7 @@ import { InvoiceStatus, PaymentMethod } from '../../../common/enums';
 import { numericTransformer } from '../../../common/transformers/numeric.transformer';
 import { Appointment } from '../../appointments/entities/appointment.entity';
 import { User } from '../../users/entities/user.entity';
+import { InvoiceDetail } from './invoice-detail.entity';
 
 /**
  * Bang invoices - hoa don cua 1 luot kham. Partial unique index
@@ -87,6 +89,9 @@ export class Invoice {
   @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({ name: 'cashier_id', foreignKeyConstraintName: 'fk_invoices_cashier_id' })
   cashier?: User | null;
+
+  @OneToMany(() => InvoiceDetail, (detail) => detail.invoice)
+  details?: InvoiceDetail[];
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
