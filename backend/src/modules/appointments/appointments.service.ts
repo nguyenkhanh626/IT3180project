@@ -14,6 +14,7 @@ import { Patient } from '../patients/entities/patient.entity';
 import { CancelAppointmentDto } from './dto/cancel-appointment.dto';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
 import { Appointment } from './entities/appointment.entity';
+import { CreateWalkInDto } from './dto/create-walkin.dto';
 
 interface AuthUserPayload {
   id: string;
@@ -262,5 +263,90 @@ export class AppointmentsService {
     appointment.status = AppointmentStatus.Cancelled;
     appointment.cancelReason = dto.cancelReason?.trim() || null;
     return this.appointmentRepo.save(appointment);
+  }
+
+  private async getNextQueueNumber(doctorId: string, appointmentDate: string): Promise<number> {
+    const raw = await this.appointmentRepo
+      .createQueryBuilder('appointment')
+      .select('MAX(appointment.queueNumber)', 'maxQueue')
+      .where('appointment.doctorId = :doctorId', { doctorId })
+      .andWhere('appointment.appointmentDate = :appointmentDate', { appointmentDate })
+      .getRawOne<{ maxQueue: string | number | null }>();
+
+    const currentMax = raw?.maxQueue ? Number(raw.maxQueue) : 0;
+    return currentMax + 1;
+  }
+
+  async checkIn(id: string): Promise<Appointment> {
+    const appointment = await this.appointmentRepo.findOne({ where: { id } });
+    if (!appointment) {
+      throw new AppError(
+        ErrorCodes.NOT_FOUND ?? 'APPOINTMENT_NOT_FOUND',
+        'Không tìm thấy lịch hẹn',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const status = appointment.status as AppointmentStatus;
+    if (status !== AppointmentStatus.Pending && status !== AppointmentStatus.Confirmed) {
+      throw new AppError(
+        'INVALID_APPOINTMENT_STATUS',
+        'Chỉ có thể check-in lịch hẹn ở trạng thái chờ xác nhận hoặc đã xác nhận',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+
+    appointment.status = AppointmentStatus.CheckedIn;
+    appointment.checkedInAt = new Date();
+    if (!appointment.queueNumber) {
+      appointment.queueNumber = await this.getNextQueueNumber(
+        appointment.doctorId,
+        appointment.appointmentDate,
+      );
+    }
+
+    return this.appointmentRepo.save(appointment);
+  }
+
+  async createWalkIn(
+    dto: CreateWalkInDto,
+    currentUser: AuthUserPayload,
+  ): Promise<Appointment> {
+    const doctor = await this.doctorRepo.findOne({ where: { id: dto.doctorId } });
+    if (!doctor) {
+      throw new AppError(
+        ErrorCodes.NOT_FOUND ?? 'DOCTOR_NOT_FOUND',
+        'Không tìm thấy bác sĩ',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const patient = await this.patientRepo.findOne({ where: { id: dto.patientId } });
+    if (!patient) {
+      throw new AppError(
+        ErrorCodes.NOT_FOUND ?? 'PATIENT_NOT_FOUND',
+        'Không tìm thấy hồ sơ bệnh nhân',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+
+    const today = dto.appointmentDate ?? new Date().toISOString().slice(0, 10);
+    const queueNumber = await this.getNextQueueNumber(dto.doctorId, today);
+
+    const walkIn = this.appointmentRepo.create({
+      patientId: dto.patientId,
+      doctorId: dto.doctorId,
+      appointmentDate: today,
+      startTime: null,
+      endTime: null,
+      source: AppointmentSource.WalkIn,
+      status: AppointmentStatus.CheckedIn,
+      reason: dto.reason?.trim() || 'Khám vãng lai',
+      queueNumber,
+      checkedInAt: new Date(),
+      createdBy: currentUser.id,
+    });
+
+    return this.appointmentRepo.save(walkIn);
   }
 }

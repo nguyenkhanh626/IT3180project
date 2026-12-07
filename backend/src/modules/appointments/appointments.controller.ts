@@ -5,6 +5,7 @@ import { Role } from '../../common/enums';
 import { AppointmentsService } from './appointments.service';
 import { CancelAppointmentDto } from './dto/cancel-appointment.dto';
 import { CreateAppointmentDto } from './dto/create-appointment.dto';
+import { CreateWalkInDto } from './dto/create-walkin.dto';
 
 @Controller('appointments')
 export class AppointmentsController {
@@ -42,5 +43,20 @@ export class AppointmentsController {
     @CurrentUser() user: { id: string; role: Role },
   ) {
     return this.appointmentsService.cancel(id, dto, user);
+  }
+
+  @Roles(Role.Receptionist, Role.Admin)
+  @Patch(':id/check-in')
+  checkIn(@Param('id') id: string) {
+    return this.appointmentsService.checkIn(id);
+  }
+
+  @Roles(Role.Receptionist, Role.Admin)
+  @Post('walk-in')
+  createWalkIn(
+    @Body() dto: CreateWalkInDto,
+    @CurrentUser() user: { id: string; role: Role },
+  ) {
+    return this.appointmentsService.createWalkIn(dto, user);
   }
 }

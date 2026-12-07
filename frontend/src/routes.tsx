@@ -14,6 +14,7 @@ import StaffLayout from '@/layouts/StaffLayout';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { defaultPathForRole } from '@/shared/constants/navigation';
 import { Role } from '@/shared/types/enums';
+import { ReceptionQueuePage } from './features/appointments/ReceptionQueuePage';
 
 interface PlaceholderRoute {
   path: string;
@@ -24,12 +25,7 @@ interface PlaceholderRoute {
 
 // Các màn hình thuộc TV2-TV5: route đã khai báo sẵn, thay element khi hoàn thiện.
 const PLACEHOLDER_ROUTES: PlaceholderRoute[] = [
-  {
-    path: 'reception',
-    title: 'Hàng chờ tiếp đón',
-    owner: 'TV2',
-    roles: [Role.Receptionist, Role.Admin],
-  },
+  
   {
     path: 'doctor/queue',
     title: 'Danh sách chờ khám',
@@ -133,6 +129,14 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={[Role.Patient, Role.Doctor, Role.Admin]}>
               <MyHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="reception"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Receptionist, Role.Admin]}>
+              <ReceptionQueuePage />
             </ProtectedRoute>
           }
         />

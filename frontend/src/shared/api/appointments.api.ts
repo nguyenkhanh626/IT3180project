@@ -47,3 +47,18 @@ export async function cancelAppointment(
   });
   return res.data?.data ?? res.data;
 }
+
+export async function checkInAppointment(id: string): Promise<AppointmentItem> {
+  const res = await http.patch(`/appointments/${id}/check-in`);
+  return res.data?.data ?? res.data;
+}
+
+export async function createWalkInAppointment(payload: {
+  patientId: string;
+  doctorId: string;
+  appointmentDate?: string;
+  reason?: string;
+}): Promise<AppointmentItem> {
+  const res = await http.post('/appointments/walk-in', payload);
+  return res.data?.data ?? res.data;
+}
