@@ -1,6 +1,6 @@
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App as AntdApp, Button, Card, Input, Select, Space, Table, Tag } from 'antd';
+import { App as AntdApp, Button, Card, Input, Select, Space, Table, Tabs, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import PageHeader from '@/components/PageHeader';
@@ -10,6 +10,7 @@ import { ROLE_LABELS } from '@/shared/constants/navigation';
 import { Role } from '@/shared/types/enums';
 import type { AdminUser } from '@/shared/types/models';
 import { formatDateTime } from '@/shared/utils/format';
+import { DoctorScheduleTab } from '../doctors/DoctorScheduleTab';
 import ResetPasswordModal from './ResetPasswordModal';
 import UserFormModal from './UserFormModal';
 
@@ -153,11 +154,69 @@ export default function AdminPage() {
     },
   ];
 
+  const usersTabContent = (
+    <Card>
+      <Space wrap style={{ marginBottom: 16 }}>
+        <Input.Search
+          allowClear
+          placeholder="Tìm theo tên đăng nhập, họ tên, email"
+          style={{ width: 320 }}
+          value={keywordInput}
+          onChange={(event) => {
+            const value = event.target.value;
+            setKeywordInput(value);
+            if (!value) {
+              setPage(1);
+              setKeyword('');
+            }
+          }}
+          onSearch={(value) => {
+            setPage(1);
+            setKeyword(value.trim());
+          }}
+        />
+        <Select<Role>
+          allowClear
+          placeholder="Lọc theo vai trò"
+          style={{ width: 180 }}
+          options={ROLE_FILTER_OPTIONS}
+          value={role}
+          onChange={(value) => {
+            setPage(1);
+            setRole(value);
+          }}
+        />
+        <Button icon={<ReloadOutlined />} onClick={refresh}>
+          Làm mới
+        </Button>
+      </Space>
+
+      <Table<AdminUser>
+        rowKey="id"
+        columns={columns}
+        dataSource={data?.data ?? []}
+        loading={isFetching}
+        scroll={{ x: 1100 }}
+        pagination={{
+          current: data?.page ?? page,
+          pageSize: data?.limit ?? limit,
+          total: data?.total ?? 0,
+          showSizeChanger: true,
+          showTotal: (total) => `Tổng ${total} tài khoản`,
+          onChange: (nextPage, nextLimit) => {
+            setPage(nextPage);
+            setLimit(nextLimit);
+          },
+        }}
+      />
+    </Card>
+  );
+
   return (
     <div>
       <PageHeader
-        title="Quản trị người dùng"
-        description="Tạo tài khoản nhân viên, cập nhật vai trò, khoá/mở khoá và đặt lại mật khẩu."
+        title="Quản trị hệ thống"
+        description="Quản lý tài khoản người dùng và lịch làm việc theo tuần của bác sĩ."
         extra={
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
             Thêm tài khoản
@@ -165,61 +224,21 @@ export default function AdminPage() {
         }
       />
 
-      <Card>
-        <Space wrap style={{ marginBottom: 16 }}>
-          <Input.Search
-            allowClear
-            placeholder="Tìm theo tên đăng nhập, họ tên, email"
-            style={{ width: 320 }}
-            value={keywordInput}
-            onChange={(event) => {
-              const value = event.target.value;
-              setKeywordInput(value);
-              if (!value) {
-                setPage(1);
-                setKeyword('');
-              }
-            }}
-            onSearch={(value) => {
-              setPage(1);
-              setKeyword(value.trim());
-            }}
-          />
-          <Select<Role>
-            allowClear
-            placeholder="Lọc theo vai trò"
-            style={{ width: 180 }}
-            options={ROLE_FILTER_OPTIONS}
-            value={role}
-            onChange={(value) => {
-              setPage(1);
-              setRole(value);
-            }}
-          />
-          <Button icon={<ReloadOutlined />} onClick={refresh}>
-            Làm mới
-          </Button>
-        </Space>
-
-        <Table<AdminUser>
-          rowKey="id"
-          columns={columns}
-          dataSource={data?.data ?? []}
-          loading={isFetching}
-          scroll={{ x: 1100 }}
-          pagination={{
-            current: data?.page ?? page,
-            pageSize: data?.limit ?? limit,
-            total: data?.total ?? 0,
-            showSizeChanger: true,
-            showTotal: (total) => `Tổng ${total} tài khoản`,
-            onChange: (nextPage, nextLimit) => {
-              setPage(nextPage);
-              setLimit(nextLimit);
-            },
-          }}
-        />
-      </Card>
+      <Tabs
+        defaultActiveKey="users"
+        items={[
+          {
+            key: 'users',
+            label: 'Người dùng',
+            children: usersTabContent,
+          },
+          {
+            key: 'doctor-schedules',
+            label: 'Lịch làm việc',
+            children: <DoctorScheduleTab />,
+          },
+        ]}
+      />
 
       <UserFormModal
         open={formOpen}

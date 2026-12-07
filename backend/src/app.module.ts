@@ -10,6 +10,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { PatientsModule } from './modules/patients/patients.module';
 import { UsersModule } from './modules/users/users.module';
+import { DoctorsModule } from './modules/doctors/doctors.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { UsersModule } from './modules/users/users.module';
     UsersModule,
     PatientsModule,
     InvoicesModule,
+    DoctorsModule,
   ],
 })
 export class AppModule {}
