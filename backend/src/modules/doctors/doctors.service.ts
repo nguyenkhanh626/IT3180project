@@ -12,6 +12,7 @@ import { UpdateDoctorSchedulesDto } from './dto/update-doctor-schedules.dto';
 import { DoctorSchedule } from './entities/doctor-schedule.entity';
 import { Doctor } from './entities/doctor.entity';
 import { Appointment } from '../appointments/entities/appointment.entity';
+import { AppointmentStatus } from '../../common/enums';
 
 function getWeekday1To7(dateStr: string): number {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
@@ -305,27 +306,22 @@ private readonly appointmentRepo: Repository<Appointment>,
     }
 
     const bookedAppointments = await this.appointmentRepo.find({
-      where: { doctorId } as never,
+      where: {
+        doctorId,
+        appointmentDate: date,
+      },
     });
 
     const bookedRanges = bookedAppointments
-      .map((item) => item as unknown as Record<string, unknown>)
-      .filter((appt) => {
-        const status = String(appt.status ?? '').toLowerCase();
-        if (status === 'cancelled' || status === 'canceled') {
-          return false;
-        }
-        const rawDate = appt.appointmentDate ?? appt.date;
-        if (rawDate instanceof Date) {
-          return rawDate.toISOString().startsWith(date);
-        }
-        return String(rawDate ?? '').startsWith(date);
-      })
+      .filter(
+        (appt) =>
+          (appt.status as AppointmentStatus) !== AppointmentStatus.Cancelled &&
+          (appt.status as AppointmentStatus) !== AppointmentStatus.NoShow &&
+          Boolean(appt.startTime),
+      )
       .map((appt) => {
-        const startRaw = String(appt.startTime ?? '00:00');
-        const endRaw = String(appt.endTime ?? '');
-        const startMin = parseTimeToMinutes(startRaw);
-        const endMin = endRaw ? parseTimeToMinutes(endRaw) : startMin + 30;
+        const startMin = parseTimeToMinutes(appt.startTime!);
+        const endMin = appt.endTime ? parseTimeToMinutes(appt.endTime) : startMin + 30;
         return { startMin, endMin };
       });
 

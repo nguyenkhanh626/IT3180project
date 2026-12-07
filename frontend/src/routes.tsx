@@ -6,6 +6,7 @@ import AdminPage from '@/features/admin/AdminPage';
 import LoginPage from '@/features/auth/LoginPage';
 import { BillingPage } from '@/features/billing';
 import DashboardPage from '@/features/dashboard/DashboardPage';
+import { PatientDoctorBookingTab } from '@/features/doctors/PatientDoctorBookingTab';
 import { LinkPatientPage, PatientsPage, RegisterPage } from '@/features/patients';
 import { MyHistoryPage, VisitDetailPage } from '@/features/portal';
 import PatientLayout from '@/layouts/PatientLayout';
@@ -52,12 +53,6 @@ const PLACEHOLDER_ROUTES: PlaceholderRoute[] = [
     title: 'Kho thuốc',
     owner: 'TV5',
     roles: [Role.Pharmacist],
-  },
-  {
-    path: 'booking',
-    title: 'Đặt lịch khám',
-    owner: 'TV2',
-    roles: [Role.Patient],
   },
   {
     path: 'my-appointments',
@@ -120,6 +115,14 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={[Role.Receptionist, Role.Admin]}>
               <BillingPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="booking"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Patient]}>
+              <PatientDoctorBookingTab />
             </ProtectedRoute>
           }
         />

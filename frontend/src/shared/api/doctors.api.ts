@@ -27,6 +27,22 @@ export interface DoctorSummary {
   };
 }
 
+export interface AvailableSlot {
+  startTime: string;
+  endTime: string;
+  slotMinutes: number;
+}
+
+export async function fetchDoctorSlots(
+  doctorId: string,
+  date: string,
+): Promise<AvailableSlot[]> {
+  const res = await http.get(`/doctors/${doctorId}/slots`, {
+    params: { date },
+  });
+  return res.data?.data ?? res.data;
+}
+
 export async function fetchDoctors(specialtyId?: string): Promise<DoctorSummary[]> {
   const res = await http.get('/doctors', {
     params: specialtyId ? { specialtyId } : undefined,
