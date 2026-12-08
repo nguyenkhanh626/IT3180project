@@ -35,8 +35,7 @@ export interface FetchAppointmentsParams {
 export async function fetchAppointments(
   params?: string | FetchAppointmentsParams,
 ): Promise<AppointmentItem[]> {
-  const queryParams =
-    typeof params === 'string' ? (params ? { date: params } : undefined) : params;
+  const queryParams = typeof params === 'string' ? (params ? { date: params } : undefined) : params;
 
   const res = await http.get('/appointments', {
     params: queryParams,
@@ -122,4 +121,3 @@ export interface AppointmentItem {
     };
   };
 }
-

@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { FindOptionsWhere, ILike, Not, Repository } from 'typeorm';
-import { Role } from '../../common/enums';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCodes } from '../../common/errors/error-codes';
 import { CreateUserDto, STAFF_ROLES } from './dto/create-user.dto';

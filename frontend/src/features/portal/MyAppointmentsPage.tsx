@@ -140,17 +140,14 @@ export function MyAppointmentsPage() {
       dataIndex: 'status',
       key: 'status',
       render: (status: string) => (
-        <Tag color={STATUS_COLOR[status] ?? 'default'}>
-          {STATUS_LABEL[status] ?? status}
-        </Tag>
+        <Tag color={STATUS_COLOR[status] ?? 'default'}>{STATUS_LABEL[status] ?? status}</Tag>
       ),
     },
     {
       title: 'Thao tác',
       key: 'actions',
       render: (_, record) => {
-        const isTerminal =
-          record.status === 'cancelled' || record.status === 'completed';
+        const isTerminal = record.status === 'cancelled' || record.status === 'completed';
         return (
           <Space>
             {canConfirm && record.status === 'pending' ? (

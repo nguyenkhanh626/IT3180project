@@ -17,11 +17,7 @@ import { AppointmentStatus } from '../../common/enums';
 function getWeekday1To7(dateStr: string): number {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
   if (!match) {
-    throw new AppError(
-      'INVALID_DATE',
-      'Ngày phải có định dạng YYYY-MM-DD',
-      HttpStatus.BAD_REQUEST,
-    );
+    throw new AppError('INVALID_DATE', 'Ngày phải có định dạng YYYY-MM-DD', HttpStatus.BAD_REQUEST);
   }
   const year = Number(match[1]);
   const month = Number(match[2]) - 1;
@@ -63,7 +59,7 @@ function normalizeTimeString(value: string): string {
 export class DoctorsService {
   constructor(
     @InjectRepository(Appointment)
-private readonly appointmentRepo: Repository<Appointment>,
+    private readonly appointmentRepo: Repository<Appointment>,
     @InjectRepository(Doctor)
     private readonly doctorRepo: Repository<Doctor>,
     @InjectRepository(DoctorSchedule)
