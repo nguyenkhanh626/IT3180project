@@ -74,11 +74,17 @@ export async function createWalkInAppointment(payload: {
   return res.data?.data ?? res.data;
 }
 
+export async function noShowAppointment(id: string): Promise<AppointmentItem> {
+  const res = await http.patch(`/appointments/${id}/no-show`);
+  return res.data?.data ?? res.data;
+}
+
 export interface AppointmentPatientSummary {
   id: string;
   fullName?: string | null;
   code?: string | null;
   phone?: string | null;
+  idCard?: string | null;
   cccd?: string | null;
   identityNumber?: string | null;
 }

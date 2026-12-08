@@ -54,6 +54,12 @@ export class AppointmentsController {
   }
 
   @Roles(Role.Receptionist, Role.Admin)
+  @Patch(':id/no-show')
+  markNoShow(@Param('id') id: string) {
+    return this.appointmentsService.markNoShow(id);
+  }
+
+  @Roles(Role.Receptionist, Role.Admin)
   @Post('walk-in')
   createWalkIn(
     @Body() dto: CreateWalkInDto,

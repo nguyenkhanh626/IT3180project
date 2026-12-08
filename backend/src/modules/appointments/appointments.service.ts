@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Not, QueryFailedError, Repository } from 'typeorm';
 import {
@@ -494,5 +494,17 @@ export class AppointmentsService {
     });
 
     return this.appointmentRepo.save(walkIn);
+  }
+
+  async markNoShow(id: string) {
+    const appointment = await this.appointmentRepo.findOne({ where: { id } });
+    if (!appointment) {
+      throw new NotFoundException('Không tìm thấy lịch hẹn.');
+    }
+    if (appointment.status !== AppointmentStatus.Confirmed) {
+      throw new BadRequestException('Chỉ có thể đánh dấu vắng mặt cho lịch hẹn đã xác nhận.');
+    }
+    appointment.status = AppointmentStatus.NoShow;
+    return this.appointmentRepo.save(appointment);
   }
 }

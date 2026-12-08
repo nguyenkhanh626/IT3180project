@@ -21,6 +21,7 @@ import {
   checkInAppointment,
   confirmAppointment,
   fetchAppointments,
+  noShowAppointment,
 } from '@/shared/api/appointments.api';
 import { fetchDoctors } from '@/shared/api/doctors.api';
 import { WalkInModal } from './WalkInModal';
@@ -126,10 +127,12 @@ export function ReceptionQueuePage() {
     if (!q) return appointments;
     return appointments.filter((item) => {
       const phone = item.patient?.phone?.toLowerCase() ?? '';
-      const cccd =
-        item.patient?.cccd?.toLowerCase() ??
-        item.patient?.identityNumber?.toLowerCase() ??
-        '';
+      const cccd = (
+        item.patient?.idCard ??
+        item.patient?.cccd ??
+        item.patient?.identityNumber ??
+        ''
+      ).toLowerCase();
       const name =
         item.patient?.fullName?.toLowerCase() ??
         item.patientInfo?.name?.toLowerCase() ??
@@ -146,6 +149,19 @@ export function ReceptionQueuePage() {
       );
     });
   }, [appointments, keyword]);
+
+  const noShowMutation = useMutation({
+  mutationFn: (id: string) => noShowAppointment(id),
+  onSuccess: () => {
+    message.success('Đã đánh dấu vắng mặt (no-show).');
+    void invalidateQueue();
+  },
+  onError: (err: unknown) => {
+    const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data
+      ?.message;
+    message.error(apiMsg || 'Không thể đánh dấu no-show.');
+  },
+});
 
   const columns: ColumnsType<AppointmentItem> = [
     {
@@ -172,7 +188,7 @@ export function ReceptionQueuePage() {
           record.patient?.fullName ?? record.patientInfo?.name ?? record.patientId;
         const code = record.patient?.code ?? record.patientInfo?.code;
         const phone = record.patient?.phone;
-        const cccd = record.patient?.cccd ?? record.patient?.identityNumber;
+        const cccd = record.patient?.idCard ?? record.patient?.cccd ?? record.patient?.identityNumber;
         return (
           <div>
             <div>
@@ -252,6 +268,16 @@ export function ReceptionQueuePage() {
             >
               Check-in
             </Button>
+          ) : null}
+          {record.status === 'confirmed' ? (
+            <Popconfirm
+              title="Đánh dấu bệnh nhân vắng mặt (no-show)?"
+              onConfirm={() => noShowMutation.mutate(record.id)}
+            >
+              <Button size="small" loading={noShowMutation.isPending}>
+                No-show
+              </Button>
+            </Popconfirm>
           ) : null}
           {record.status !== 'cancelled' &&
           record.status !== 'completed' &&
