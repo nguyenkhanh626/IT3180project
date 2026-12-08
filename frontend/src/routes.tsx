@@ -8,6 +8,7 @@ import { BillingPage } from '@/features/billing';
 import DashboardPage from '@/features/dashboard/DashboardPage';
 import { PatientDoctorBookingTab } from '@/features/doctors/PatientDoctorBookingTab';
 import { LinkPatientPage, PatientsPage, RegisterPage } from '@/features/patients';
+import { DispensePage, InventoryPage } from '@/features/pharmacy';
 import { MyAppointmentsPage, MyHistoryPage, VisitDetailPage } from '@/features/portal';
 import PatientLayout from '@/layouts/PatientLayout';
 import StaffLayout from '@/layouts/StaffLayout';
@@ -36,18 +37,6 @@ const PLACEHOLDER_ROUTES: PlaceholderRoute[] = [
     title: 'Phiếu khám bệnh',
     owner: 'TV4',
     roles: [Role.Doctor],
-  },
-  {
-    path: 'pharmacy/dispense',
-    title: 'Đơn chờ phát thuốc',
-    owner: 'TV5',
-    roles: [Role.Pharmacist],
-  },
-  {
-    path: 'pharmacy/inventory',
-    title: 'Kho thuốc',
-    owner: 'TV5',
-    roles: [Role.Pharmacist],
   },
 ];
 
@@ -160,6 +149,22 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={[Role.Patient, Role.Receptionist, Role.Admin]}>
               <MyAppointmentsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="pharmacy/dispense"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Pharmacist]}>
+              <DispensePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="pharmacy/inventory"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Pharmacist]}>
+              <InventoryPage />
             </ProtectedRoute>
           }
         />
