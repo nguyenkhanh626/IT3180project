@@ -5,7 +5,6 @@ import { seed as seedUsers } from './01-users.seed';
 import { seed as seedCatalog } from './02-catalog.seed';
 import { seed as seedDoctors } from './03-doctors.seed';
 import { seed as seedPatients } from './04-patients.seed';
-import { seed as seedMedicines } from './05-medicines.seed';
 
 type SeedFn = (dataSource: DataSource) => Promise<void>;
 
@@ -23,7 +22,6 @@ const SEEDS: SeedDefinition[] = [
   { name: '02-catalog', run: seedCatalog },
   { name: '03-doctors', run: seedDoctors },
   { name: '04-patients', run: seedPatients },
-  { name: '05-medicines', run: seedMedicines },
 ];
 
 async function main(): Promise<void> {

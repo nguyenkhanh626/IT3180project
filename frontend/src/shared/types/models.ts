@@ -172,145 +172,22 @@ export interface PatientHistoryItem {
 export interface PrescriptionDetailItem {
   id: string;
   medicineId: string;
-  medicineCode?: string;
   medicineName: string;
   unit?: string;
   quantity: number;
   unitPrice?: number;
-  dosage?: string | null;
+  dosage?: string;
   frequency?: string;
   durationDays?: number;
-  usageNote?: string | null;
-  instruction?: string | null;
-  availableStock?: number;
+  instruction?: string;
 }
 
 export interface PrescriptionDetail {
   id: string;
   medicalRecordId: string;
-  appointmentId?: string;
-  patientId?: string;
-  patientCode?: string;
-  patientName?: string;
-  doctorId?: string | null;
-  doctorName?: string | null;
   status: string;
-  invoiceStatus?: string | null;
-  note?: string | null;
-  issuedAt?: string | null;
-  dispensedBy?: string | null;
-  dispensedAt?: string | null;
-  cancelReason?: string | null;
-  createdAt?: string;
-  updatedAt?: string;
   items?: PrescriptionDetailItem[];
   details?: PrescriptionDetailItem[];
-}
-
-export interface PrescriptionListItem {
-  id: string;
-  medicalRecordId: string;
-  appointmentId: string;
-  status: string;
-  invoiceStatus: string | null;
-  note: string | null;
-  issuedAt: string | null;
-  dispensedAt: string | null;
-  createdAt: string;
-  itemCount: number;
-  patient: {
-    id: string;
-    patientCode: string;
-    fullName: string;
-    phone: string | null;
-  };
-  doctorName: string | null;
-}
-
-export interface Medicine {
-  id: string;
-  code: string;
-  name: string;
-  activeIngredient: string | null;
-  unit: string;
-  price: number;
-  minStock: number;
-  insuranceCovered: boolean;
-  manufacturer: string | null;
-  category: string | null;
-  isActive: boolean;
-  availableStock: number;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-export interface MedicineBatch {
-  id: string;
-  medicineId: string;
-  batchNo: string;
-  expiryDate: string;
-  importPrice: number;
-  quantityInitial: number;
-  quantityRemaining: number;
-  importedAt: string;
-  updatedAt?: string;
-}
-
-export interface BatchAlertItem {
-  batchId: string;
-  medicineId: string;
-  medicineCode: string;
-  medicineName: string;
-  unit: string;
-  batchNo: string;
-  expiryDate: string;
-  quantityRemaining: number;
-  daysRemaining: number;
-}
-
-export interface LowStockAlertItem {
-  medicineId: string;
-  medicineCode: string;
-  medicineName: string;
-  unit: string;
-  minStock: number;
-  availableStock: number;
-  deficit: number;
-}
-
-export interface InventoryAlertsResponse {
-  nearExpiry: BatchAlertItem[];
-  expired: BatchAlertItem[];
-  lowStock: LowStockAlertItem[];
-  summary: {
-    nearExpiryCount: number;
-    expiredCount: number;
-    lowStockCount: number;
-    totalAlerts: number;
-  };
-}
-
-export interface DispensedBatchDetail {
-  batchId: string;
-  batchNo: string;
-  expiryDate: string;
-  qty: number;
-}
-
-export interface DispensedMedicineSummary {
-  medicineId: string;
-  medicineCode: string;
-  medicineName: string;
-  unit: string;
-  requestedQuantity: number;
-  batches: DispensedBatchDetail[];
-}
-
-export interface DispensePrescriptionResponse {
-  prescriptionId: string;
-  status: string;
-  dispensedAt: string;
-  items: DispensedMedicineSummary[];
 }
 
 export interface MedicalRecordDetail {

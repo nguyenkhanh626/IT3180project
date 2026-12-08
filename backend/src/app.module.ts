@@ -12,8 +12,6 @@ import { PatientsModule } from './modules/patients/patients.module';
 import { UsersModule } from './modules/users/users.module';
 import { DoctorsModule } from './modules/doctors/doctors.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
-import { MedicinesModule } from './modules/medicines/medicines.module';
-import { InventoryModule } from './modules/inventory/inventory.module';
 
 @Module({
   imports: [
@@ -59,8 +57,6 @@ import { InventoryModule } from './modules/inventory/inventory.module';
     InvoicesModule,
     DoctorsModule,
     AppointmentsModule,
-    MedicinesModule,
-    InventoryModule,
   ],
 })
 export class AppModule {}
