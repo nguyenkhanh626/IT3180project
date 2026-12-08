@@ -115,6 +115,7 @@ export function PatientDoctorBookingTab() {
       return;
     }
     void loadSlots(selectedDoctor.id, selectedDate.format('YYYY-MM-DD'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDoctor, selectedDate]);
 
   const filteredDoctors = useMemo(() => {
