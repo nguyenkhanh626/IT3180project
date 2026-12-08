@@ -1,4 +1,11 @@
-import type { Gender, InvoiceItemType, InvoiceStatus, PaymentMethod, Role } from './enums';
+import type {
+  Gender,
+  InvoiceItemType,
+  InvoiceStatus,
+  PaymentMethod,
+  Role,
+  ServiceType,
+} from './enums';
 
 /** Thông tin người dùng trả về từ /auth/me và /auth/login. */
 export interface UserProfile {
@@ -245,4 +252,61 @@ export interface RevenueReportResponse {
     byType: RevenueByType;
   };
   daily: DailyRevenueItem[];
+}
+
+/** Chuyên khoa (specialties) trả về từ GET /specialties. */
+export interface Specialty {
+  id: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Dịch vụ trong bảng giá (services) trả về từ GET /services. */
+export interface Service {
+  id: string;
+  code: string;
+  name: string;
+  type: ServiceType;
+  specialtyId: string;
+  specialtyName: string | null;
+  price: number;
+  insuranceCovered: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Mã bệnh ICD-10 rút gọn dùng cho ô tìm kiếm (GET /icd10?q=). */
+export interface Icd10 {
+  code: string;
+  nameVi: string;
+}
+
+export interface CreateSpecialtyPayload {
+  name: string;
+  description?: string;
+  isActive?: boolean;
+}
+
+export type UpdateSpecialtyPayload = Partial<CreateSpecialtyPayload>;
+
+export interface CreateServicePayload {
+  code: string;
+  name: string;
+  type: ServiceType;
+  specialtyId: string;
+  price: number;
+  insuranceCovered?: boolean;
+  isActive?: boolean;
+}
+
+export type UpdateServicePayload = Partial<CreateServicePayload>;
+
+export interface ServiceListQuery {
+  specialtyId?: string;
+  type?: ServiceType;
+  isActive?: boolean;
 }

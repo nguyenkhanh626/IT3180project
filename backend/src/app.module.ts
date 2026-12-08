@@ -7,6 +7,7 @@ import { CommonModule } from './common/common.module';
 import { SnakeNamingStrategy } from './database/snake-naming.strategy';
 import { HealthModule } from './health/health.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { CatalogModule } from './modules/catalog/catalog.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { PatientsModule } from './modules/patients/patients.module';
 import { UsersModule } from './modules/users/users.module';
@@ -53,6 +54,7 @@ import { UsersModule } from './modules/users/users.module';
     UsersModule,
     PatientsModule,
     InvoicesModule,
+    CatalogModule,
   ],
 })
 export class AppModule {}
