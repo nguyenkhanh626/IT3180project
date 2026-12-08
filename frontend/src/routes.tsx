@@ -25,7 +25,6 @@ interface PlaceholderRoute {
 
 // Các màn hình thuộc TV2-TV5: route đã khai báo sẵn, thay element khi hoàn thiện.
 const PLACEHOLDER_ROUTES: PlaceholderRoute[] = [
-  
   {
     path: 'doctor/queue',
     title: 'Danh sách chờ khám',

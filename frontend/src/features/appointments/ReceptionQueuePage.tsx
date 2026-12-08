@@ -134,34 +134,24 @@ export function ReceptionQueuePage() {
         ''
       ).toLowerCase();
       const name =
-        item.patient?.fullName?.toLowerCase() ??
-        item.patientInfo?.name?.toLowerCase() ??
-        '';
-      const code =
-        item.patient?.code?.toLowerCase() ??
-        item.patientInfo?.code?.toLowerCase() ??
-        '';
-      return (
-        phone.includes(q) ||
-        cccd.includes(q) ||
-        name.includes(q) ||
-        code.includes(q)
-      );
+        item.patient?.fullName?.toLowerCase() ?? item.patientInfo?.name?.toLowerCase() ?? '';
+      const code = item.patient?.code?.toLowerCase() ?? item.patientInfo?.code?.toLowerCase() ?? '';
+      return phone.includes(q) || cccd.includes(q) || name.includes(q) || code.includes(q);
     });
   }, [appointments, keyword]);
 
   const noShowMutation = useMutation({
-  mutationFn: (id: string) => noShowAppointment(id),
-  onSuccess: () => {
-    message.success('Đã đánh dấu vắng mặt (no-show).');
-    void invalidateQueue();
-  },
-  onError: (err: unknown) => {
-    const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data
-      ?.message;
-    message.error(apiMsg || 'Không thể đánh dấu no-show.');
-  },
-});
+    mutationFn: (id: string) => noShowAppointment(id),
+    onSuccess: () => {
+      message.success('Đã đánh dấu vắng mặt (no-show).');
+      void invalidateQueue();
+    },
+    onError: (err: unknown) => {
+      const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data
+        ?.message;
+      message.error(apiMsg || 'Không thể đánh dấu no-show.');
+    },
+  });
 
   const columns: ColumnsType<AppointmentItem> = [
     {
@@ -184,11 +174,11 @@ export function ReceptionQueuePage() {
       title: 'Bệnh nhân',
       key: 'patient',
       render: (_, record) => {
-        const name =
-          record.patient?.fullName ?? record.patientInfo?.name ?? record.patientId;
+        const name = record.patient?.fullName ?? record.patientInfo?.name ?? record.patientId;
         const code = record.patient?.code ?? record.patientInfo?.code;
         const phone = record.patient?.phone;
-        const cccd = record.patient?.idCard ?? record.patient?.cccd ?? record.patient?.identityNumber;
+        const cccd =
+          record.patient?.idCard ?? record.patient?.cccd ?? record.patient?.identityNumber;
         return (
           <div>
             <div>
@@ -211,14 +201,10 @@ export function ReceptionQueuePage() {
       render: (_, record) => (
         <div>
           <div>
-            {record.doctor?.user?.fullName ??
-              record.doctor?.user?.username ??
-              record.doctorId}
+            {record.doctor?.user?.fullName ?? record.doctor?.user?.username ?? record.doctorId}
           </div>
           {record.doctor?.specialty?.name ? (
-            <div style={{ fontSize: 12, color: '#666' }}>
-              {record.doctor.specialty.name}
-            </div>
+            <div style={{ fontSize: 12, color: '#666' }}>{record.doctor.specialty.name}</div>
           ) : null}
         </div>
       ),
@@ -229,9 +215,7 @@ export function ReceptionQueuePage() {
       key: 'status',
       width: 130,
       render: (status: string) => (
-        <Tag color={STATUS_COLOR[status] ?? 'default'}>
-          {STATUS_LABEL[status] ?? status}
-        </Tag>
+        <Tag color={STATUS_COLOR[status] ?? 'default'}>{STATUS_LABEL[status] ?? status}</Tag>
       ),
     },
     {
@@ -349,11 +333,7 @@ export function ReceptionQueuePage() {
           >
             Làm mới
           </Button>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => setWalkInOpen(true)}
-          >
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setWalkInOpen(true)}>
             Tiếp nhận vãng lai
           </Button>
         </Space>

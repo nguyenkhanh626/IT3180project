@@ -1,11 +1,7 @@
 import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Not, QueryFailedError, Repository } from 'typeorm';
-import {
-  AppointmentSource,
-  AppointmentStatus,
-  Role,
-} from '../../common/enums';
+import { AppointmentSource, AppointmentStatus, Role } from '../../common/enums';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCodes } from '../../common/errors/error-codes';
 import { DoctorSchedule } from '../doctors/entities/doctor-schedule.entity';
@@ -139,9 +135,7 @@ export class AppointmentsService {
     }
 
     const step = matchedSchedule.slotMinutes > 0 ? matchedSchedule.slotMinutes : 30;
-    const endNormalized = dto.endTime
-      ? normalizeTime(dto.endTime)
-      : minutesToTime(startMin + step);
+    const endNormalized = dto.endTime ? normalizeTime(dto.endTime) : minutesToTime(startMin + step);
 
     const existing = await this.appointmentRepo.findOne({
       where: {
@@ -169,9 +163,7 @@ export class AppointmentsService {
       startTime: startNormalized,
       endTime: endNormalized,
       source:
-        currentUser.role === Role.Patient
-          ? AppointmentSource.Online
-          : AppointmentSource.WalkIn,
+        currentUser.role === Role.Patient ? AppointmentSource.Online : AppointmentSource.WalkIn,
       status: AppointmentStatus.Pending,
       reason: reasonParts.length > 0 ? reasonParts.join(' - ') : null,
       createdBy: currentUser.id,
@@ -195,10 +187,7 @@ export class AppointmentsService {
     }
   }
 
-  async findAll(
-    currentUser: AuthUserPayload,
-    query: FindAppointmentsQuery = {},
-  ) {
+  async findAll(currentUser: AuthUserPayload, query: FindAppointmentsQuery = {}) {
     const qb = this.appointmentRepo
       .createQueryBuilder('appointment')
       .leftJoinAndSelect('appointment.doctor', 'doctor')
@@ -241,8 +230,11 @@ export class AppointmentsService {
       qb.andWhere('appointment.patientId = :patientId', { patientId: patient.id });
     }
 
-    qb.orderBy('appointment.queueNumber', 'ASC', 'NULLS LAST')
-      .addOrderBy('appointment.startTime', 'ASC', 'NULLS LAST');
+    qb.orderBy('appointment.queueNumber', 'ASC', 'NULLS LAST').addOrderBy(
+      'appointment.startTime',
+      'ASC',
+      'NULLS LAST',
+    );
 
     const rows = await qb.getMany();
 
@@ -281,9 +273,7 @@ export class AppointmentsService {
     doctorId: string,
     manager?: EntityManager,
   ): Promise<Appointment> {
-    const repo = manager
-      ? manager.getRepository(Appointment)
-      : this.appointmentRepo;
+    const repo = manager ? manager.getRepository(Appointment) : this.appointmentRepo;
 
     const appointment = await repo.findOne({ where: { id } });
     if (!appointment) {
@@ -314,13 +304,8 @@ export class AppointmentsService {
     return repo.save(appointment);
   }
 
-  async markCompleted(
-    id: string,
-    manager?: EntityManager,
-  ): Promise<Appointment> {
-    const repo = manager
-      ? manager.getRepository(Appointment)
-      : this.appointmentRepo;
+  async markCompleted(id: string, manager?: EntityManager): Promise<Appointment> {
+    const repo = manager ? manager.getRepository(Appointment) : this.appointmentRepo;
 
     const appointment = await repo.findOne({ where: { id } });
     if (!appointment) {
@@ -454,10 +439,7 @@ export class AppointmentsService {
     return this.appointmentRepo.save(appointment);
   }
 
-  async createWalkIn(
-    dto: CreateWalkInDto,
-    currentUser: AuthUserPayload,
-  ): Promise<Appointment> {
+  async createWalkIn(dto: CreateWalkInDto, currentUser: AuthUserPayload): Promise<Appointment> {
     const doctor = await this.doctorRepo.findOne({ where: { id: dto.doctorId } });
     if (!doctor) {
       throw new AppError(

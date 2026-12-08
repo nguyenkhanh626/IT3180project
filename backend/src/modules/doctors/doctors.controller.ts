@@ -43,10 +43,7 @@ export class DoctorsController {
 
   @Public()
   @Get(':id/slots')
-  getAvailableSlots(
-    @Param('id') id: string,
-    @Query('date') date: string,
-  ) {
+  getAvailableSlots(@Param('id') id: string, @Query('date') date: string) {
     return this.doctorsService.getAvailableSlots(id, date);
   }
 

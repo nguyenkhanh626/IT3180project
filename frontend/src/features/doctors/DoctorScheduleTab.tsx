@@ -149,9 +149,8 @@ export function DoctorScheduleTab() {
       );
       message.success('Đã lưu lịch làm việc tuần');
     } catch (err: unknown) {
-      const apiMsg =
-        (err as { response?: { data?: { message?: string | string[] } } })?.response?.data
-          ?.message;
+      const apiMsg = (err as { response?: { data?: { message?: string | string[] } } })?.response
+        ?.data?.message;
       const text = Array.isArray(apiMsg)
         ? apiMsg.join(', ')
         : apiMsg || 'Lưu lịch làm việc thất bại';
@@ -224,10 +223,7 @@ export function DoctorScheduleTab() {
                 }));
               }}
             />
-            <Button
-              icon={<PlusOutlined />}
-              onClick={() => handleAddShift(row.weekday)}
-            >
+            <Button icon={<PlusOutlined />} onClick={() => handleAddShift(row.weekday)}>
               Thêm
             </Button>
           </Space>

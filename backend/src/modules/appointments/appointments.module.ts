@@ -8,9 +8,7 @@ import { AppointmentsService } from './appointments.service';
 import { Appointment } from './entities/appointment.entity';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Appointment, Doctor, DoctorSchedule, Patient]),
-  ],
+  imports: [TypeOrmModule.forFeature([Appointment, Doctor, DoctorSchedule, Patient])],
   controllers: [AppointmentsController],
   providers: [AppointmentsService],
   exports: [AppointmentsService],

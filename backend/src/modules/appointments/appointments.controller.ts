@@ -13,10 +13,7 @@ export class AppointmentsController {
 
   @Roles(Role.Patient, Role.Receptionist, Role.Admin)
   @Post()
-  create(
-    @Body() dto: CreateAppointmentDto,
-    @CurrentUser() user: { id: string; role: Role },
-  ) {
+  create(@Body() dto: CreateAppointmentDto, @CurrentUser() user: { id: string; role: Role }) {
     return this.appointmentsService.create(dto, user);
   }
 
@@ -61,10 +58,7 @@ export class AppointmentsController {
 
   @Roles(Role.Receptionist, Role.Admin)
   @Post('walk-in')
-  createWalkIn(
-    @Body() dto: CreateWalkInDto,
-    @CurrentUser() user: { id: string; role: Role },
-  ) {
+  createWalkIn(@Body() dto: CreateWalkInDto, @CurrentUser() user: { id: string; role: Role }) {
     return this.appointmentsService.createWalkIn(dto, user);
   }
 }

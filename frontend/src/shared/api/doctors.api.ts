@@ -1,4 +1,4 @@
-import {http} from './http';
+import { http } from './http';
 
 export interface DoctorScheduleItem {
   id?: string;
@@ -33,10 +33,7 @@ export interface AvailableSlot {
   slotMinutes: number;
 }
 
-export async function fetchDoctorSlots(
-  doctorId: string,
-  date: string,
-): Promise<AvailableSlot[]> {
+export async function fetchDoctorSlots(doctorId: string, date: string): Promise<AvailableSlot[]> {
   const res = await http.get(`/doctors/${doctorId}/slots`, {
     params: { date },
   });

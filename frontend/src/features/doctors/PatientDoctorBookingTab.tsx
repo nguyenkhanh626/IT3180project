@@ -80,9 +80,7 @@ export function PatientDoctorBookingTab() {
               map.set(doc.specialty.id, doc.specialty.name);
             }
           }
-          setAllSpecialties(
-            Array.from(map.entries()).map(([id, name]) => ({ id, name })),
-          );
+          setAllSpecialties(Array.from(map.entries()).map(([id, name]) => ({ id, name })));
         }
         if (list.length > 0) {
           setSelectedDoctor((prev) =>
@@ -207,7 +205,9 @@ export function PatientDoctorBookingTab() {
                           <Typography.Text strong>
                             {doc.user?.fullName ?? doc.user?.username ?? doc.id}
                           </Typography.Text>
-                          {doc.specialty?.name ? <Tag color="blue">{doc.specialty.name}</Tag> : null}
+                          {doc.specialty?.name ? (
+                            <Tag color="blue">{doc.specialty.name}</Tag>
+                          ) : null}
                         </Space>
                         <Typography.Text type="secondary">
                           CCHN: {doc.licenseNumber}
@@ -287,7 +287,8 @@ export function PatientDoctorBookingTab() {
         {selectedDoctor && bookingSlot ? (
           <Space direction="vertical" style={{ width: '100%', marginBottom: 12 }}>
             <Typography.Text>
-              <strong>Bác sĩ:</strong> {selectedDoctor.user?.fullName ?? selectedDoctor.licenseNumber}
+              <strong>Bác sĩ:</strong>{' '}
+              {selectedDoctor.user?.fullName ?? selectedDoctor.licenseNumber}
             </Typography.Text>
             <Typography.Text>
               <strong>Ngày khám:</strong> {selectedDate.format('YYYY-MM-DD')}
