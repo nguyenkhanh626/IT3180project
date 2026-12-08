@@ -1,19 +1,20 @@
-import { Card, Empty, Tabs } from 'antd';
+import { Card, Tabs } from 'antd';
 import PageHeader from '@/components/PageHeader';
+import { DoctorScheduleTab } from '../doctors/DoctorScheduleTab';
 import ServicesTab from './ServicesTab';
 import SpecialtiesTab from './SpecialtiesTab';
 import UsersTab from './UsersTab';
 
 /**
- * Quản trị hệ thống (TV1): tài khoản, chuyên khoa, dịch vụ.
- * Chừa sẵn tab "Lịch làm việc" để TV2 gắn component DoctorScheduleTab.
+ * Quản trị hệ thống: tài khoản (TV1), chuyên khoa, dịch vụ (TV1-07),
+ * lịch làm việc theo tuần của bác sĩ (TV2).
  */
 export default function AdminPage() {
   return (
     <div>
       <PageHeader
         title="Quản trị hệ thống"
-        description="Quản lý tài khoản nhân viên, danh mục chuyên khoa và bảng giá dịch vụ."
+        description="Quản lý tài khoản nhân viên, danh mục chuyên khoa, bảng giá dịch vụ và lịch làm việc theo tuần của bác sĩ."
       />
 
       <Card>
@@ -23,15 +24,7 @@ export default function AdminPage() {
             { key: 'users', label: 'Tài khoản', children: <UsersTab /> },
             { key: 'specialties', label: 'Chuyên khoa', children: <SpecialtiesTab /> },
             { key: 'services', label: 'Dịch vụ', children: <ServicesTab /> },
-            {
-              key: 'schedules',
-              label: 'Lịch làm việc',
-              children: (
-                <Empty
-                  description="Tab lịch làm việc sẽ được TV2 hoàn thiện (DoctorScheduleTab)."
-                />
-              ),
-            },
+            { key: 'schedules', label: 'Lịch làm việc', children: <DoctorScheduleTab /> },
           ]}
         />
       </Card>

@@ -6,13 +6,15 @@ import AdminPage from '@/features/admin/AdminPage';
 import LoginPage from '@/features/auth/LoginPage';
 import { BillingPage } from '@/features/billing';
 import DashboardPage from '@/features/dashboard/DashboardPage';
+import { PatientDoctorBookingTab } from '@/features/doctors/PatientDoctorBookingTab';
 import { LinkPatientPage, PatientsPage, RegisterPage } from '@/features/patients';
-import { MyHistoryPage, VisitDetailPage } from '@/features/portal';
+import { MyAppointmentsPage, MyHistoryPage, VisitDetailPage } from '@/features/portal';
 import PatientLayout from '@/layouts/PatientLayout';
 import StaffLayout from '@/layouts/StaffLayout';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { defaultPathForRole } from '@/shared/constants/navigation';
 import { Role } from '@/shared/types/enums';
+import { ReceptionQueuePage } from '@/features/appointments/ReceptionQueuePage';
 
 interface PlaceholderRoute {
   path: string;
@@ -23,12 +25,6 @@ interface PlaceholderRoute {
 
 // Các màn hình thuộc TV2-TV5: route đã khai báo sẵn, thay element khi hoàn thiện.
 const PLACEHOLDER_ROUTES: PlaceholderRoute[] = [
-  {
-    path: 'reception',
-    title: 'Hàng chờ tiếp đón',
-    owner: 'TV2',
-    roles: [Role.Receptionist, Role.Admin],
-  },
   {
     path: 'doctor/queue',
     title: 'Danh sách chờ khám',
@@ -52,18 +48,6 @@ const PLACEHOLDER_ROUTES: PlaceholderRoute[] = [
     title: 'Kho thuốc',
     owner: 'TV5',
     roles: [Role.Pharmacist],
-  },
-  {
-    path: 'booking',
-    title: 'Đặt lịch khám',
-    owner: 'TV2',
-    roles: [Role.Patient],
-  },
-  {
-    path: 'my-appointments',
-    title: 'Lịch hẹn của tôi',
-    owner: 'TV2',
-    roles: [Role.Patient],
   },
 ];
 
@@ -124,6 +108,14 @@ export default function AppRoutes() {
           }
         />
         <Route
+          path="booking"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Patient]}>
+              <PatientDoctorBookingTab />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="my-history"
           element={
             <ProtectedRoute allowedRoles={[Role.Patient]}>
@@ -140,6 +132,14 @@ export default function AppRoutes() {
           }
         />
         <Route
+          path="reception"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Receptionist, Role.Admin]}>
+              <ReceptionQueuePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="my-history/visits/:medicalRecordId"
           element={
             <ProtectedRoute allowedRoles={[Role.Patient, Role.Doctor, Role.Admin]}>
@@ -152,6 +152,14 @@ export default function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={[Role.Patient]}>
               <LinkPatientPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="my-appointments"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Patient, Role.Receptionist, Role.Admin]}>
+              <MyAppointmentsPage />
             </ProtectedRoute>
           }
         />
