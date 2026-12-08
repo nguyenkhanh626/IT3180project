@@ -7,3 +7,13 @@
   + Cột tiền NUMERIC(12,0) dùng transformer chuyển sang number. Múi giờ Asia/Ho_Chi_Minh.
   + Enum đặt tại backend/src/common/enums và đồng bộ sang frontend/src/shared/types/enums.ts.
 - Trước khi chạy các lệnh nặng như npm install hay docker compose, hãy hỏi xác nhận.
+## Command Execution Rules
+- NEVER run `git push`, `git push --force`, `rm -rf`, `Remove-Item -Recurse -Force`, or `docker compose down -v`. Always ask the user for approval before running any git push or destructive command.
+## Cost & Execution Optimization
+
+- Write minimal, concise messages. Do NOT output long explanations, step-by-step recaps, or large code blocks in chat; apply changes directly to files using targeted edits (`replace_in_file`), never rewrite whole files for small fixes.
+
+- Always implement and verify Backend (`npx tsc --noEmit`) completely BEFORE creating or editing Frontend files.
+
+- Error Circuit Breaker: If a `tsc`, `lint`, or `build` error is not resolved after 3 consecutive fix attempts, STOP immediately, show the exact error message, and ask the user for guidance. 
+
