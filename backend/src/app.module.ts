@@ -6,11 +6,13 @@ import configuration, { DatabaseConfig } from './config/configuration';
 import { CommonModule } from './common/common.module';
 import { SnakeNamingStrategy } from './database/snake-naming.strategy';
 import { HealthModule } from './health/health.module';
-import { AuthModule } from './modules/auth/auth.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
+import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { DoctorsModule } from './modules/doctors/doctors.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
+import { MedicinesModule } from './modules/medicines/medicines.module';
 import { PatientsModule } from './modules/patients/patients.module';
 import { UsersModule } from './modules/users/users.module';
 
@@ -59,6 +61,8 @@ import { UsersModule } from './modules/users/users.module';
     CatalogModule,
     DoctorsModule,
     AppointmentsModule,
+    MedicinesModule,
+    InventoryModule,
   ],
 })
 export class AppModule {}
