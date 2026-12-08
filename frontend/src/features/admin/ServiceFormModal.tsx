@@ -149,12 +149,7 @@ export default function ServiceFormModal({
           label="Đơn giá (VND)"
           rules={[{ required: true, message: 'Vui lòng nhập đơn giá' }]}
         >
-          <InputNumber<number>
-            min={0}
-            step={1000}
-            style={{ width: '100%' }}
-            placeholder="150000"
-          />
+          <InputNumber<number> min={0} step={1000} style={{ width: '100%' }} placeholder="150000" />
         </Form.Item>
 
         <Form.Item
