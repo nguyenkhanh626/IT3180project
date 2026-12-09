@@ -17,8 +17,8 @@ describe('PrescriptionsService (TV4-03)', () => {
   let doctorRepo: { findOne: jest.Mock };
   let recordRepo: { findOne: jest.Mock };
   let medRepo: { find: jest.Mock };
-  let presRepo: { findOne: jest.Mock; create: jest.Mock; save: jest.Mock };
-  let detailRepo: { delete: jest.Mock; create: jest.Mock; save: jest.Mock };
+  let presRepo: { findOne: jest.Mock; create: jest.Mock; save: jest.Mock; delete: jest.Mock };
+  let detailRepo: { delete: jest.Mock; create: jest.Mock; save: jest.Mock; count: jest.Mock };
   let medicinesService: { getAvailableStock: jest.Mock };
   let mockManager: Partial<EntityManager>;
 
@@ -63,6 +63,7 @@ describe('PrescriptionsService (TV4-03)', () => {
         createdAt: new Date(),
         updatedAt: new Date(),
       })),
+      delete: jest.fn().mockResolvedValue({ affected: 1 }),
     };
     detailRepo = {
       delete: jest.fn().mockResolvedValue({ affected: 0 }),
@@ -70,6 +71,7 @@ describe('PrescriptionsService (TV4-03)', () => {
       save: jest.fn(async (entities: PrescriptionDetail[]) =>
         entities.map((e, idx) => ({ ...e, id: `detail-${idx + 1}` })),
       ),
+      count: jest.fn().mockResolvedValue(0),
     };
     medicinesService = {
       getAvailableStock: jest.fn(),
@@ -241,6 +243,46 @@ describe('PrescriptionsService (TV4-03)', () => {
     ).rejects.toMatchObject({
       httpStatus: HttpStatus.FORBIDDEN,
       code: ErrorCodes.FORBIDDEN,
+    });
+  });
+
+  describe('finalizeForMedicalRecord (TV4-04)', () => {
+    it('chuyển đơn có dòng thuốc từ draft -> issued và gắn issuedAt', async () => {
+      const draftPres = {
+        id: 'pres-1',
+        medicalRecordId: 'record-1',
+        status: PrescriptionStatus.Draft,
+        issuedAt: null,
+      } as Prescription;
+
+      presRepo.findOne.mockResolvedValue(draftPres);
+      detailRepo.count.mockResolvedValue(2);
+
+      const finalized = await service.finalizeForMedicalRecord(
+        'record-1',
+        mockManager as EntityManager,
+      );
+
+      expect(finalized?.status).toBe(PrescriptionStatus.Issued);
+      expect(finalized?.issuedAt).toBeInstanceOf(Date);
+      expect(presRepo.delete).not.toHaveBeenCalled();
+    });
+
+    it('xóa đơn thuốc rỗng (0 dòng thuốc) khi chốt bệnh án', async () => {
+      presRepo.findOne.mockResolvedValue({
+        id: 'pres-empty',
+        medicalRecordId: 'record-1',
+        status: PrescriptionStatus.Draft,
+      } as Prescription);
+      detailRepo.count.mockResolvedValue(0);
+
+      const finalized = await service.finalizeForMedicalRecord(
+        'record-1',
+        mockManager as EntityManager,
+      );
+
+      expect(finalized).toBeNull();
+      expect(presRepo.delete).toHaveBeenCalledWith({ id: 'pres-empty' });
     });
   });
 });

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { MedicalRecordStatus, PrescriptionStatus } from '../../common/enums';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCodes } from '../../common/errors/error-codes';
@@ -12,6 +12,7 @@ import { MedicinesService } from '../medicines/medicines.service';
 import { UpsertPrescriptionDto, UpsertPrescriptionItemDto } from './dto/upsert-prescription.dto';
 import { PrescriptionDetail } from './entities/prescription-detail.entity';
 import { Prescription } from './entities/prescription.entity';
+import { assertPrescriptionTransition } from './prescription-state';
 
 export interface PrescriptionStockWarning {
   medicineId: string;
@@ -254,5 +255,34 @@ export class PrescriptionsService {
         warnings,
       };
     });
+  }
+
+  /**
+   * Chốt đơn thuốc cùng transaction chốt bệnh án (TV4-04):
+   * - Có ít nhất 1 dòng thuốc -> draft -> issued, set issuedAt.
+   * - Đơn rỗng (0 dòng) -> xóa bản ghi đơn thuốc.
+   */
+  async finalizeForMedicalRecord(
+    medicalRecordId: string,
+    manager: EntityManager,
+  ): Promise<Prescription | null> {
+    const presRepo = manager.getRepository(Prescription);
+    const detailRepo = manager.getRepository(PrescriptionDetail);
+
+    const prescription = await presRepo.findOne({ where: { medicalRecordId } });
+    if (!prescription) {
+      return null;
+    }
+
+    const itemCount = await detailRepo.count({ where: { prescriptionId: prescription.id } });
+    if (itemCount === 0) {
+      await presRepo.delete({ id: prescription.id });
+      return null;
+    }
+
+    assertPrescriptionTransition(prescription.status, PrescriptionStatus.Issued);
+    prescription.status = PrescriptionStatus.Issued;
+    prescription.issuedAt = new Date();
+    return presRepo.save(prescription);
   }
 }
