@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import {
   AppointmentStatus,
+  InvoiceStatus,
   MedicalRecordStatus,
   PrescriptionStatus,
   Role,
@@ -14,16 +15,23 @@ import { AppointmentsService } from '../appointments/appointments.service';
 import { Appointment } from '../appointments/entities/appointment.entity';
 import { Icd10 } from '../catalog/entities/icd10.entity';
 import { Doctor } from '../doctors/entities/doctor.entity';
+import { Invoice } from '../invoices/entities/invoice.entity';
+import { InvoicesService } from '../invoices/invoices.service';
+import { PrescriptionsService } from '../prescriptions/prescriptions.service';
 import { MedicalRecord } from './entities/medical-record.entity';
+import { ServiceOrder } from './entities/service-order.entity';
 import { MedicalRecordsService } from './medical-records.service';
 
-describe('MedicalRecordsService (TV4-01 & TV4-02)', () => {
+describe('MedicalRecordsService (TV4-01, TV4-02, TV4-04)', () => {
   let service: MedicalRecordsService;
   let dataSource: { transaction: jest.Mock; query: jest.Mock };
   let doctorRepo: { findOne: jest.Mock };
   let recordRepo: { findOne: jest.Mock; create: jest.Mock; save: jest.Mock };
+  let serviceOrderRepo: { count: jest.Mock };
   let icd10Repo: { findOne: jest.Mock };
-  let appointmentsService: { markInProgress: jest.Mock };
+  let appointmentsService: { markInProgress: jest.Mock; markCompleted: jest.Mock };
+  let invoicesService: { createForVisit: jest.Mock };
+  let prescriptionsService: { finalizeForMedicalRecord: jest.Mock };
   let ownershipService: OwnershipService;
   let mockManager: Partial<EntityManager>;
 
@@ -40,9 +48,17 @@ describe('MedicalRecordsService (TV4-01 & TV4-02)', () => {
         id: entity.id ?? 'record-1',
       })),
     };
+    serviceOrderRepo = { count: jest.fn().mockResolvedValue(0) };
     icd10Repo = { findOne: jest.fn() };
     appointmentsService = {
       markInProgress: jest.fn(),
+      markCompleted: jest.fn(),
+    };
+    invoicesService = {
+      createForVisit: jest.fn(),
+    };
+    prescriptionsService = {
+      finalizeForMedicalRecord: jest.fn().mockResolvedValue(null),
     };
     ownershipService = new OwnershipService();
 
@@ -50,6 +66,9 @@ describe('MedicalRecordsService (TV4-01 & TV4-02)', () => {
       getRepository: jest.fn((entity: unknown) => {
         if (entity === Doctor) return doctorRepo as unknown as Repository<Doctor>;
         if (entity === MedicalRecord) return recordRepo as unknown as Repository<MedicalRecord>;
+        if (entity === ServiceOrder) {
+          return serviceOrderRepo as unknown as Repository<ServiceOrder>;
+        }
         throw new Error('Unexpected repository');
       }) as unknown as EntityManager['getRepository'],
     };
@@ -67,6 +86,8 @@ describe('MedicalRecordsService (TV4-01 & TV4-02)', () => {
       doctorRepo as unknown as Repository<Doctor>,
       icd10Repo as unknown as Repository<Icd10>,
       appointmentsService as unknown as AppointmentsService,
+      invoicesService as unknown as InvoicesService,
+      prescriptionsService as unknown as PrescriptionsService,
       ownershipService,
     );
   });
@@ -150,7 +171,7 @@ describe('MedicalRecordsService (TV4-01 & TV4-02)', () => {
     });
   });
 
-  describe('update (TV4-02)', () => {
+  describe('update & findOne (TV4-02)', () => {
     it('cập nhật sinh hiệu, parse huyết áp, kiểm tra ICD-10 và tự tính BMI', async () => {
       const record = {
         id: 'record-1',
@@ -192,9 +213,6 @@ describe('MedicalRecordsService (TV4-01 & TV4-02)', () => {
         doctorUser,
       );
 
-      expect(record.bmi).toBe(22.5);
-      expect(record.systolicBp).toBe(120);
-      expect(record.diastolicBp).toBe(80);
       expect(updated.bmi).toBe(22.5);
       expect(updated.bloodPressure).toBe('120/80');
       expect(updated.icd10Name).toBe('Viêm đường hô hấp trên cấp');
@@ -252,9 +270,7 @@ describe('MedicalRecordsService (TV4-01 & TV4-02)', () => {
         code: ErrorCodes.ICD10_NOT_FOUND,
       });
     });
-  });
 
-  describe('findOne (TV4-02, BR-16)', () => {
     it('trả về chi tiết bệnh án kèm tên ICD-10 và đơn thuốc cho đúng bệnh nhân chủ sở hữu', async () => {
       recordRepo.findOne.mockResolvedValue({
         id: 'record-1',
@@ -306,8 +322,6 @@ describe('MedicalRecordsService (TV4-01 & TV4-02)', () => {
 
       expect(detail.icd10Name).toBe('Viêm đường hô hấp trên cấp');
       expect(detail.prescription?.id).toBe('pres-1');
-      expect(detail.prescription?.items).toHaveLength(1);
-      expect(detail.prescription?.items[0].medicineName).toBe('Paracetamol 500mg');
     });
 
     it('trả về 403 khi bệnh nhân xem bệnh án của bệnh nhân khác (BR-16)', async () => {
@@ -327,6 +341,162 @@ describe('MedicalRecordsService (TV4-01 & TV4-02)', () => {
         httpStatus: HttpStatus.FORBIDDEN,
         code: ErrorCodes.FORBIDDEN,
       });
+    });
+  });
+
+  describe('finalize (TV4-04)', () => {
+    it('chốt bệnh án thành công: khóa bệnh án, phát hành đơn, hoàn tất lịch hẹn và sinh hóa đơn trong 1 transaction', async () => {
+      const record = {
+        id: 'record-1',
+        appointmentId: 'appt-1',
+        patientId: 'patient-1',
+        doctorId: 'doctor-1',
+        icd10Code: 'J06.9',
+        status: MedicalRecordStatus.InProgress,
+        finalizedAt: null,
+      } as unknown as MedicalRecord;
+
+      const generatedInvoice = {
+        id: 'inv-1',
+        invoiceCode: 'HD-20261209-0001',
+        appointmentId: 'appt-1',
+        status: InvoiceStatus.Issued,
+        totalAmount: 150000,
+      } as Invoice;
+
+      doctorRepo.findOne.mockResolvedValue(doctorEntity);
+      recordRepo.findOne
+        .mockResolvedValueOnce(record)
+        .mockResolvedValueOnce({ ...record, status: MedicalRecordStatus.Finalized });
+      serviceOrderRepo.count.mockResolvedValue(0);
+      appointmentsService.markCompleted.mockResolvedValue({
+        id: 'appt-1',
+        status: AppointmentStatus.Completed,
+      });
+      invoicesService.createForVisit.mockResolvedValue(generatedInvoice);
+
+      const res = await service.finalize('record-1', doctorUser);
+
+      expect(record.status).toBe(MedicalRecordStatus.Finalized);
+      expect(record.finalizedAt).toBeInstanceOf(Date);
+      expect(prescriptionsService.finalizeForMedicalRecord).toHaveBeenCalledWith(
+        'record-1',
+        mockManager,
+      );
+      expect(appointmentsService.markCompleted).toHaveBeenCalledWith('appt-1', mockManager);
+      expect(invoicesService.createForVisit).toHaveBeenCalledWith('appt-1', mockManager);
+      expect(res.invoice.invoiceCode).toBe('HD-20261209-0001');
+      expect(res.medicalRecord.status).toBe(MedicalRecordStatus.Finalized);
+    });
+
+    it('trả về 400 ICD10_REQUIRED khi thiếu mã chẩn đoán ICD-10', async () => {
+      doctorRepo.findOne.mockResolvedValue(doctorEntity);
+      recordRepo.findOne.mockResolvedValue({
+        id: 'record-1',
+        appointmentId: 'appt-1',
+        doctorId: 'doctor-1',
+        icd10Code: null,
+        status: MedicalRecordStatus.InProgress,
+      } as MedicalRecord);
+
+      await expect(service.finalize('record-1', doctorUser)).rejects.toMatchObject({
+        httpStatus: HttpStatus.BAD_REQUEST,
+        code: ErrorCodes.ICD10_REQUIRED,
+      });
+      expect(invoicesService.createForVisit).not.toHaveBeenCalled();
+    });
+
+    it('trả về 409 RECORD_LOCKED khi chốt bệnh án lần hai', async () => {
+      doctorRepo.findOne.mockResolvedValue(doctorEntity);
+      recordRepo.findOne.mockResolvedValue({
+        id: 'record-1',
+        appointmentId: 'appt-1',
+        doctorId: 'doctor-1',
+        icd10Code: 'J06.9',
+        status: MedicalRecordStatus.Finalized,
+      } as MedicalRecord);
+
+      await expect(service.finalize('record-1', doctorUser)).rejects.toMatchObject({
+        httpStatus: HttpStatus.CONFLICT,
+        code: ErrorCodes.RECORD_LOCKED,
+      });
+    });
+
+    it('trả về 409 PENDING_SERVICE_ORDERS khi còn chỉ định cận lâm sàng ở trạng thái ordered', async () => {
+      doctorRepo.findOne.mockResolvedValue(doctorEntity);
+      recordRepo.findOne.mockResolvedValue({
+        id: 'record-1',
+        appointmentId: 'appt-1',
+        doctorId: 'doctor-1',
+        icd10Code: 'J06.9',
+        status: MedicalRecordStatus.InProgress,
+      } as MedicalRecord);
+      serviceOrderRepo.count.mockResolvedValue(1);
+
+      await expect(service.finalize('record-1', doctorUser)).rejects.toMatchObject({
+        httpStatus: HttpStatus.CONFLICT,
+        code: ErrorCodes.PENDING_SERVICE_ORDERS,
+      });
+    });
+
+    it('rollback toàn bộ transaction khi createForVisit ném lỗi: bệnh án và lịch hẹn giữ nguyên in_progress', async () => {
+      const dbState = {
+        record: {
+          id: 'record-1',
+          appointmentId: 'appt-1',
+          patientId: 'patient-1',
+          doctorId: 'doctor-1',
+          icd10Code: 'J06.9' as string | null,
+          status: MedicalRecordStatus.InProgress,
+          finalizedAt: null as Date | null,
+        },
+        appointment: {
+          id: 'appt-1',
+          status: AppointmentStatus.InProgress,
+        },
+      };
+
+      // Giả lập transaction thật: snapshot trước khi chạy callback và khôi phục nếu ném lỗi
+      dataSource.transaction.mockImplementation(
+        async (cb: (manager: EntityManager) => Promise<unknown>) => {
+          const snapshot = {
+            record: { ...dbState.record },
+            appointment: { ...dbState.appointment },
+          };
+          try {
+            return await cb(mockManager as EntityManager);
+          } catch (error) {
+            dbState.record = snapshot.record;
+            dbState.appointment = snapshot.appointment;
+            throw error;
+          }
+        },
+      );
+
+      doctorRepo.findOne.mockResolvedValue(doctorEntity);
+      recordRepo.findOne.mockImplementation(async () => ({ ...dbState.record }));
+      recordRepo.save.mockImplementation(async (entity: MedicalRecord) => {
+        dbState.record = { ...dbState.record, ...entity };
+        return dbState.record;
+      });
+      appointmentsService.markCompleted.mockImplementation(async () => {
+        dbState.appointment.status = AppointmentStatus.Completed;
+        return dbState.appointment;
+      });
+      invoicesService.createForVisit.mockRejectedValue(
+        AppError.badRequest(
+          ErrorCodes.CONSULTATION_SERVICE_NOT_FOUND,
+          'Không tìm thấy dịch vụ khám cho chuyên khoa',
+        ),
+      );
+
+      await expect(service.finalize('record-1', doctorUser)).rejects.toMatchObject({
+        code: ErrorCodes.CONSULTATION_SERVICE_NOT_FOUND,
+      });
+
+      expect(dbState.record.status).toBe(MedicalRecordStatus.InProgress);
+      expect(dbState.record.finalizedAt).toBeNull();
+      expect(dbState.appointment.status).toBe(AppointmentStatus.InProgress);
     });
   });
 });

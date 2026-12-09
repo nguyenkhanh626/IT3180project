@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { MedicalRecordStatus, PrescriptionStatus } from '../../common/enums';
+import { MedicalRecordStatus, PrescriptionStatus, ServiceOrderStatus } from '../../common/enums';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCodes } from '../../common/errors/error-codes';
 import { OwnershipService } from '../../common/services/ownership.service';
@@ -9,9 +9,13 @@ import { AuthUser } from '../../common/types/auth-user.interface';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { Icd10 } from '../catalog/entities/icd10.entity';
 import { Doctor } from '../doctors/entities/doctor.entity';
+import { Invoice } from '../invoices/entities/invoice.entity';
+import { InvoicesService } from '../invoices/invoices.service';
+import { PrescriptionsService } from '../prescriptions/prescriptions.service';
 import { CreateMedicalRecordDto } from './dto/create-medical-record.dto';
 import { UpdateMedicalRecordDto } from './dto/update-medical-record.dto';
 import { MedicalRecord } from './entities/medical-record.entity';
+import { ServiceOrder } from './entities/service-order.entity';
 import {
   calculateBmi,
   formatBloodPressure,
@@ -92,6 +96,11 @@ export interface MedicalRecordDetailResponse {
   prescription: MedicalRecordPrescriptionResponse | null;
 }
 
+export interface FinalizeMedicalRecordResponse {
+  medicalRecord: MedicalRecordDetailResponse;
+  invoice: Invoice;
+}
+
 @Injectable()
 export class MedicalRecordsService {
   constructor(
@@ -103,6 +112,8 @@ export class MedicalRecordsService {
     @InjectRepository(Icd10)
     private readonly icd10Repo: Repository<Icd10>,
     private readonly appointmentsService: AppointmentsService,
+    private readonly invoicesService: InvoicesService,
+    private readonly prescriptionsService: PrescriptionsService,
     private readonly ownershipService: OwnershipService,
   ) {}
 
@@ -280,6 +291,100 @@ export class MedicalRecordsService {
     await this.medicalRecordRepo.save(record);
 
     return this.findOne(id, currentUser);
+  }
+
+  /**
+   * Chốt bệnh án — transaction trung tâm (TV4-04):
+   * (1) Kiểm tra in_progress, đã có icd10_code, mọi service_orders đã completed/cancelled
+   * (2) Đặt status = finalized, finalized_at
+   * (3) Đơn thuốc có dòng thì draft -> issued; đơn rỗng thì xóa
+   * (4) AppointmentsService.markCompleted(appointmentId, manager)
+   * (5) InvoicesService.createForVisit(appointmentId, manager)
+   * Lỗi ở bất kỳ bước nào thì rollback toàn bộ transaction.
+   */
+  async finalize(id: string, currentUser: AuthUser): Promise<FinalizeMedicalRecordResponse> {
+    const invoice = await this.dataSource.transaction(async (manager) => {
+      const doctorRepo = manager.getRepository(Doctor);
+      const recordRepo = manager.getRepository(MedicalRecord);
+      const serviceOrderRepo = manager.getRepository(ServiceOrder);
+
+      const doctor = await doctorRepo.findOne({ where: { userId: currentUser.id } });
+      if (!doctor) {
+        throw AppError.forbidden(
+          ErrorCodes.DOCTOR_NOT_FOUND,
+          'Tài khoản chưa được liên kết với hồ sơ bác sĩ.',
+        );
+      }
+
+      const record = await recordRepo.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!record) {
+        throw AppError.notFound(ErrorCodes.MEDICAL_RECORD_NOT_FOUND, 'Không tìm thấy bệnh án.');
+      }
+
+      if (record.doctorId !== doctor.id) {
+        throw AppError.forbidden(
+          ErrorCodes.FORBIDDEN,
+          'Bạn không có quyền chốt bệnh án của bác sĩ khác.',
+        );
+      }
+
+      if (record.status !== MedicalRecordStatus.InProgress) {
+        throw AppError.conflict(
+          ErrorCodes.RECORD_LOCKED,
+          'Bệnh án đã được chốt trước đó, không thể chốt lại.',
+        );
+      }
+
+      if (!record.icd10Code || !record.icd10Code.trim()) {
+        throw AppError.badRequest(
+          ErrorCodes.ICD10_REQUIRED,
+          'Vui lòng chọn mã chẩn đoán ICD-10 trước khi chốt bệnh án.',
+        );
+      }
+
+      const pendingServiceOrders = await serviceOrderRepo.count({
+        where: {
+          medicalRecordId: record.id,
+          status: ServiceOrderStatus.Ordered,
+        },
+      });
+      if (pendingServiceOrders > 0) {
+        throw AppError.conflict(
+          ErrorCodes.PENDING_SERVICE_ORDERS,
+          'Còn chỉ định cận lâm sàng chưa hoàn thành hoặc chưa hủy.',
+        );
+      }
+
+      record.status = MedicalRecordStatus.Finalized;
+      record.finalizedAt = new Date();
+      await recordRepo.save(record);
+
+      await this.prescriptionsService.finalizeForMedicalRecord(record.id, manager);
+
+      try {
+        await this.appointmentsService.markCompleted(record.appointmentId, manager);
+      } catch (error) {
+        if (
+          error instanceof AppError &&
+          error.httpStatus === HttpStatus.BAD_REQUEST &&
+          error.code === 'INVALID_APPOINTMENT_STATUS'
+        ) {
+          throw AppError.conflict(ErrorCodes.INVALID_TRANSITION, error.message);
+        }
+        throw error;
+      }
+
+      return this.invoicesService.createForVisit(record.appointmentId, manager);
+    });
+
+    const medicalRecord = await this.findOne(id, currentUser);
+    return {
+      medicalRecord,
+      invoice,
+    };
   }
 
   private async loadPrescriptionForRecord(

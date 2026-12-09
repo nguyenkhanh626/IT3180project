@@ -63,4 +63,15 @@ export class MedicalRecordsController {
   ) {
     return this.prescriptionsService.upsertForMedicalRecord(id, dto, currentUser);
   }
+
+  @Post(':id/finalize')
+  @Roles(Role.Doctor)
+  @Audit(AuditAction.FinalizeRecord, 'medical_records')
+  @ApiOperation({
+    summary:
+      'Chốt bệnh án: khóa bệnh án, phát hành đơn thuốc, hoàn tất lịch hẹn và sinh hóa đơn trong 1 transaction (TV4-04)',
+  })
+  finalize(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() currentUser: AuthUser) {
+    return this.medicalRecordsService.finalize(id, currentUser);
+  }
 }
