@@ -12,6 +12,7 @@ import { CatalogModule } from './modules/catalog/catalog.module';
 import { DoctorsModule } from './modules/doctors/doctors.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
+import { MedicalRecordsModule } from './modules/medical-records/medical-records.module';
 import { MedicinesModule } from './modules/medicines/medicines.module';
 import { PatientsModule } from './modules/patients/patients.module';
 import { UsersModule } from './modules/users/users.module';
@@ -63,6 +64,7 @@ import { UsersModule } from './modules/users/users.module';
     AppointmentsModule,
     MedicinesModule,
     InventoryModule,
+    MedicalRecordsModule,
   ],
 })
 export class AppModule {}
