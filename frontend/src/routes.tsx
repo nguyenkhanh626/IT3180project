@@ -1,12 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
 import ProtectedRoute from '@/auth/ProtectedRoute';
-import PlaceholderPage from '@/components/PlaceholderPage';
 import AdminPage from '@/features/admin/AdminPage';
 import LoginPage from '@/features/auth/LoginPage';
 import { BillingPage } from '@/features/billing';
 import DashboardPage from '@/features/dashboard/DashboardPage';
 import { PatientDoctorBookingTab } from '@/features/doctors/PatientDoctorBookingTab';
+import { DoctorQueuePage, ExaminationPage } from '@/features/examination';
 import { LinkPatientPage, PatientsPage, RegisterPage } from '@/features/patients';
 import { DispensePage, InventoryPage } from '@/features/pharmacy';
 import { MyAppointmentsPage, MyHistoryPage, VisitDetailPage } from '@/features/portal';
@@ -16,29 +16,6 @@ import NotFoundPage from '@/pages/NotFoundPage';
 import { defaultPathForRole } from '@/shared/constants/navigation';
 import { Role } from '@/shared/types/enums';
 import { ReceptionQueuePage } from '@/features/appointments/ReceptionQueuePage';
-
-interface PlaceholderRoute {
-  path: string;
-  title: string;
-  owner: string;
-  roles: Role[];
-}
-
-// Các màn hình thuộc TV2-TV5: route đã khai báo sẵn, thay element khi hoàn thiện.
-const PLACEHOLDER_ROUTES: PlaceholderRoute[] = [
-  {
-    path: 'doctor/queue',
-    title: 'Danh sách chờ khám',
-    owner: 'TV4',
-    roles: [Role.Doctor],
-  },
-  {
-    path: 'doctor/examination',
-    title: 'Phiếu khám bệnh',
-    owner: 'TV4',
-    roles: [Role.Doctor],
-  },
-];
 
 function HomeRedirect() {
   const { user } = useAuth();
@@ -168,18 +145,30 @@ export default function AppRoutes() {
             </ProtectedRoute>
           }
         />
-
-        {PLACEHOLDER_ROUTES.map((route) => (
-          <Route
-            key={route.path}
-            path={route.path}
-            element={
-              <ProtectedRoute allowedRoles={route.roles}>
-                <PlaceholderPage title={route.title} owner={route.owner} />
-              </ProtectedRoute>
-            }
-          />
-        ))}
+        <Route
+          path="doctor/queue"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Doctor]}>
+              <DoctorQueuePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="doctor/examination"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Doctor]}>
+              <ExaminationPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="doctor/examination/:recordId"
+          element={
+            <ProtectedRoute allowedRoles={[Role.Doctor]}>
+              <ExaminationPage />
+            </ProtectedRoute>
+          }
+        />
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>

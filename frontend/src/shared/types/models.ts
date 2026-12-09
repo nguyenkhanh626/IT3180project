@@ -320,19 +320,35 @@ export interface DispensePrescriptionResponse {
   items: DispensedMedicineSummary[];
 }
 
+export interface MedicalRecordPatientSummary {
+  id: string;
+  patientCode: string;
+  fullName: string;
+  dob: string | null;
+  gender: Gender | string;
+  phone: string | null;
+  bloodType: string | null;
+  allergyNote: string | null;
+  insuranceCode: string | null;
+  insuranceRate: number;
+  insuranceExpiry: string | null;
+}
+
 export interface MedicalRecordDetail {
   id: string;
   appointmentId: string;
   patientId: string;
   doctorId: string;
-  doctorName?: string;
-  specialtyName?: string;
+  doctorName?: string | null;
+  specialtyName?: string | null;
   temperature?: number | null;
   temperatureC?: number | null;
   bloodPressure?: string | null;
   systolicBp?: number | null;
   diastolicBp?: number | null;
   heartRate?: number | null;
+  respiratoryRate?: number | null;
+  spo2?: number | null;
   height?: number | null;
   heightCm?: number | null;
   weight?: number | null;
@@ -346,7 +362,35 @@ export interface MedicalRecordDetail {
   conclusion?: string | null;
   status: string;
   finalizedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  patient?: MedicalRecordPatientSummary | null;
   prescription?: PrescriptionDetail | null;
+}
+
+export interface PrescriptionStockWarning {
+  medicineId: string;
+  medicineName: string;
+  available: number;
+  requested: number;
+}
+
+export interface UpsertPrescriptionResult {
+  prescription: PrescriptionDetail;
+  warnings: PrescriptionStockWarning[];
+}
+
+export interface FinalizeMedicalRecordResponse {
+  medicalRecord: MedicalRecordDetail;
+  invoice: {
+    id: string;
+    invoiceCode: string;
+    appointmentId: string;
+    status: InvoiceStatus;
+    subtotal: number;
+    insuranceAmount: number;
+    totalAmount: number;
+  };
 }
 
 export interface RevenueByType {
