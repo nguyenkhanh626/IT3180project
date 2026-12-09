@@ -1,4 +1,4 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Audit } from '../../common/decorators/audit.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -6,6 +6,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { AuditAction, Role } from '../../common/enums';
 import { AuthUser } from '../../common/types/auth-user.interface';
 import { CreateMedicalRecordDto } from './dto/create-medical-record.dto';
+import { UpdateMedicalRecordDto } from './dto/update-medical-record.dto';
 import { MedicalRecordsService } from './medical-records.service';
 
 @ApiTags('medical-records')
@@ -20,5 +21,28 @@ export class MedicalRecordsController {
   @ApiOperation({ summary: 'Bắt đầu khám bệnh / mở lại bệnh án từ lịch hẹn (TV4-01)' })
   startExamination(@Body() dto: CreateMedicalRecordDto, @CurrentUser() currentUser: AuthUser) {
     return this.medicalRecordsService.startExamination(dto, currentUser);
+  }
+
+  @Get(':id')
+  @Roles(Role.Doctor, Role.Patient, Role.Admin)
+  @ApiOperation({
+    summary: 'Xem chi tiết bệnh án kèm tên ICD-10 và đơn thuốc (TV4-02, BR-16)',
+  })
+  findOne(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() currentUser: AuthUser) {
+    return this.medicalRecordsService.findOne(id, currentUser);
+  }
+
+  @Patch(':id')
+  @Roles(Role.Doctor)
+  @Audit(AuditAction.UpdateRecord, 'medical_records')
+  @ApiOperation({
+    summary: 'Cập nhật sinh hiệu, chẩn đoán ICD-10 và kết luận bệnh án (TV4-02, BR-08, BR-09)',
+  })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateMedicalRecordDto,
+    @CurrentUser() currentUser: AuthUser,
+  ) {
+    return this.medicalRecordsService.update(id, dto, currentUser);
   }
 }
