@@ -1,14 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
-import { MedicalRecordStatus, PrescriptionStatus } from '../../common/enums';
+import { InvoiceStatus, MedicalRecordStatus, PrescriptionStatus } from '../../common/enums';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCodes } from '../../common/errors/error-codes';
+import { OwnershipService } from '../../common/services/ownership.service';
 import { AuthUser } from '../../common/types/auth-user.interface';
 import { Doctor } from '../doctors/entities/doctor.entity';
+import { InvoicesService } from '../invoices/invoices.service';
 import { MedicalRecord } from '../medical-records/entities/medical-record.entity';
 import { Medicine } from '../medicines/entities/medicine.entity';
 import { MedicinesService } from '../medicines/medicines.service';
+import { QueryPrescriptionsDto } from './dto/query-prescriptions.dto';
 import { UpsertPrescriptionDto, UpsertPrescriptionItemDto } from './dto/upsert-prescription.dto';
 import { PrescriptionDetail } from './entities/prescription-detail.entity';
 import { Prescription } from './entities/prescription.entity';
@@ -54,6 +57,60 @@ export interface UpsertPrescriptionResult {
   warnings: PrescriptionStockWarning[];
 }
 
+export interface PrescriptionListItemResult {
+  id: string;
+  medicalRecordId: string;
+  appointmentId: string;
+  status: PrescriptionStatus;
+  isPaid: boolean;
+  invoiceStatus: InvoiceStatus | null;
+  note: string | null;
+  issuedAt: Date | null;
+  dispensedAt: Date | null;
+  createdAt: Date;
+  itemCount: number;
+  patient: {
+    id: string;
+    patientCode: string;
+    fullName: string;
+    phone: string | null;
+  };
+  doctorName: string | null;
+}
+
+export interface PaginatedPrescriptionsResult {
+  data: PrescriptionListItemResult[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+}
+
+export interface PrescriptionDetailResponse {
+  id: string;
+  medicalRecordId: string;
+  appointmentId: string;
+  patientId: string;
+  patientCode: string;
+  patientName: string;
+  doctorId: string | null;
+  doctorName: string | null;
+  status: PrescriptionStatus;
+  isPaid: boolean;
+  invoiceStatus: InvoiceStatus | null;
+  note: string | null;
+  issuedAt: Date | null;
+  dispensedBy: string | null;
+  dispensedAt: Date | null;
+  cancelReason: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  items: PrescriptionItemResult[];
+  details: PrescriptionItemResult[];
+}
+
 function buildUsageNote(item: UpsertPrescriptionItemDto): string | null {
   const parts: string[] = [];
   if (item.frequency?.trim()) {
@@ -80,14 +137,12 @@ export class PrescriptionsService {
     @InjectRepository(PrescriptionDetail)
     private readonly detailRepo: Repository<PrescriptionDetail>,
     private readonly medicinesService: MedicinesService,
+    private readonly invoicesService: InvoicesService,
+    private readonly ownershipService: OwnershipService,
   ) {}
 
   /**
    * Kê đơn / lưu nháp đơn thuốc cho bệnh án (TV4-03, BR-15).
-   * - Tạo đơn draft nếu chưa có, thay thế toàn bộ chi tiết.
-   * - Snapshot đơn giá hiện tại của thuốc (BR-15).
-   * - Không cho trùng thuốc, số lượng > 0.
-   * - Gọi MedicinesService.getAvailableStock và trả kèm warnings cho dòng thiếu hàng (vẫn cho lưu).
    */
   async upsertForMedicalRecord(
     medicalRecordId: string,
@@ -258,9 +313,7 @@ export class PrescriptionsService {
   }
 
   /**
-   * Chốt đơn thuốc cùng transaction chốt bệnh án (TV4-04):
-   * - Có ít nhất 1 dòng thuốc -> draft -> issued, set issuedAt.
-   * - Đơn rỗng (0 dòng) -> xóa bản ghi đơn thuốc.
+   * Chốt đơn thuốc cùng transaction chốt bệnh án (TV4-04).
    */
   async finalizeForMedicalRecord(
     medicalRecordId: string,
@@ -284,5 +337,318 @@ export class PrescriptionsService {
     prescription.status = PrescriptionStatus.Issued;
     prescription.issuedAt = new Date();
     return presRepo.save(prescription);
+  }
+
+  /**
+   * Danh sách đơn thuốc cho dược sĩ (TV4-05):
+   * kèm tên/mã bệnh nhân, bác sĩ, số dòng thuốc, isPaid (gọi InvoicesService.isPaid) và invoiceStatus.
+   */
+  async findAll(query: QueryPrescriptionsDto): Promise<PaginatedPrescriptionsResult> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const offset = (page - 1) * limit;
+
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (query.status) {
+      params.push(query.status);
+      conditions.push(`pr.status = $${params.length}`);
+    }
+
+    if (query.date) {
+      params.push(query.date.slice(0, 10));
+      conditions.push(
+        `(COALESCE(pr.issued_at, pr.created_at) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $${params.length}::date`,
+      );
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const countRows: Array<{ total: string | number }> = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS total
+       FROM prescriptions pr
+       ${whereClause}`,
+      params,
+    );
+    const total = Number(countRows[0]?.total ?? 0);
+
+    const listParams = [...params, limit, offset];
+    const limitIdx = params.length + 1;
+    const offsetIdx = params.length + 2;
+
+    const rows: Array<{
+      id: string;
+      medicalRecordId: string;
+      appointmentId: string;
+      status: PrescriptionStatus;
+      note: string | null;
+      issuedAt: Date | null;
+      dispensedAt: Date | null;
+      createdAt: Date;
+      itemCount: string | number;
+      patientId: string;
+      patientCode: string;
+      patientFullName: string;
+      patientPhone: string | null;
+      doctorName: string | null;
+      latestInvoiceStatus: InvoiceStatus | null;
+    }> = await this.dataSource.query(
+      `SELECT pr.id,
+              pr.medical_record_id AS "medicalRecordId",
+              mr.appointment_id AS "appointmentId",
+              pr.status,
+              pr.note,
+              pr.issued_at AS "issuedAt",
+              pr.dispensed_at AS "dispensedAt",
+              pr.created_at AS "createdAt",
+              COUNT(pd.id)::int AS "itemCount",
+              p.id AS "patientId",
+              p.patient_code AS "patientCode",
+              p.full_name AS "patientFullName",
+              p.phone AS "patientPhone",
+              du.full_name AS "doctorName",
+              (
+                SELECT i.status
+                FROM invoices i
+                WHERE i.appointment_id = mr.appointment_id
+                ORDER BY i.created_at DESC
+                LIMIT 1
+              ) AS "latestInvoiceStatus"
+       FROM prescriptions pr
+       JOIN medical_records mr ON mr.id = pr.medical_record_id
+       JOIN patients p ON p.id = mr.patient_id
+       LEFT JOIN doctors d ON d.id = COALESCE(pr.doctor_id, mr.doctor_id)
+       LEFT JOIN users du ON du.id = d.user_id
+       LEFT JOIN prescription_details pd ON pd.prescription_id = pr.id
+       ${whereClause}
+       GROUP BY pr.id, mr.appointment_id, p.id, p.patient_code, p.full_name, p.phone, du.full_name
+       ORDER BY COALESCE(pr.issued_at, pr.created_at) DESC
+       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+      listParams,
+    );
+
+    const data: PrescriptionListItemResult[] = await Promise.all(
+      (rows ?? []).map(async (row) => {
+        const isPaid = await this.invoicesService.isPaid(row.appointmentId);
+        const invoiceStatus: InvoiceStatus | null = isPaid
+          ? InvoiceStatus.Paid
+          : row.latestInvoiceStatus;
+
+        return {
+          id: row.id,
+          medicalRecordId: row.medicalRecordId,
+          appointmentId: row.appointmentId,
+          status: row.status,
+          isPaid,
+          invoiceStatus,
+          note: row.note,
+          issuedAt: row.issuedAt,
+          dispensedAt: row.dispensedAt,
+          createdAt: row.createdAt,
+          itemCount: Number(row.itemCount ?? 0),
+          patient: {
+            id: row.patientId,
+            patientCode: row.patientCode,
+            fullName: row.patientFullName,
+            phone: row.patientPhone,
+          },
+          doctorName: row.doctorName,
+        };
+      }),
+    );
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /**
+   * Chi tiết đơn thuốc cho dược sĩ, bác sĩ và bệnh nhân chủ sở hữu (TV4-05, BR-16).
+   */
+  async findOne(id: string, currentUser: AuthUser): Promise<PrescriptionDetailResponse> {
+    const rows: Array<{
+      id: string;
+      medicalRecordId: string;
+      appointmentId: string;
+      patientId: string;
+      patientCode: string;
+      patientName: string;
+      doctorId: string | null;
+      doctorName: string | null;
+      status: PrescriptionStatus;
+      note: string | null;
+      issuedAt: Date | null;
+      dispensedBy: string | null;
+      dispensedAt: Date | null;
+      cancelReason: string | null;
+      createdAt: Date;
+      updatedAt: Date;
+      latestInvoiceStatus: InvoiceStatus | null;
+    }> = await this.dataSource.query(
+      `SELECT pr.id,
+              pr.medical_record_id AS "medicalRecordId",
+              mr.appointment_id AS "appointmentId",
+              p.id AS "patientId",
+              p.patient_code AS "patientCode",
+              p.full_name AS "patientName",
+              pr.doctor_id AS "doctorId",
+              du.full_name AS "doctorName",
+              pr.status,
+              pr.note,
+              pr.issued_at AS "issuedAt",
+              pr.dispensed_by AS "dispensedBy",
+              pr.dispensed_at AS "dispensedAt",
+              pr.cancel_reason AS "cancelReason",
+              pr.created_at AS "createdAt",
+              pr.updated_at AS "updatedAt",
+              (
+                SELECT i.status
+                FROM invoices i
+                WHERE i.appointment_id = mr.appointment_id
+                ORDER BY i.created_at DESC
+                LIMIT 1
+              ) AS "latestInvoiceStatus"
+       FROM prescriptions pr
+       JOIN medical_records mr ON mr.id = pr.medical_record_id
+       JOIN patients p ON p.id = mr.patient_id
+       LEFT JOIN doctors d ON d.id = COALESCE(pr.doctor_id, mr.doctor_id)
+       LEFT JOIN users du ON du.id = d.user_id
+       WHERE pr.id = $1
+       LIMIT 1`,
+      [id],
+    );
+
+    if (!rows || rows.length === 0) {
+      throw AppError.notFound(ErrorCodes.PRESCRIPTION_NOT_FOUND, 'Không tìm thấy đơn thuốc.');
+    }
+
+    const row = rows[0];
+    this.ownershipService.assertPatientAccess(currentUser, row.patientId);
+
+    const itemRows: Array<{
+      id: string;
+      medicineId: string;
+      medicineCode: string;
+      medicineName: string;
+      unit: string;
+      quantity: number | string;
+      unitPrice: number | string;
+      dosage: string | null;
+      usageNote: string | null;
+    }> = await this.dataSource.query(
+      `SELECT pd.id,
+              pd.medicine_id AS "medicineId",
+              m.code AS "medicineCode",
+              m.name AS "medicineName",
+              m.unit,
+              pd.quantity,
+              pd.unit_price AS "unitPrice",
+              pd.dosage,
+              pd.usage_note AS "usageNote"
+       FROM prescription_details pd
+       JOIN medicines m ON m.id = pd.medicine_id
+       WHERE pd.prescription_id = $1
+       ORDER BY pd.created_at ASC, m.name ASC`,
+      [id],
+    );
+
+    const medicineIds = (itemRows ?? []).map((item) => item.medicineId);
+    const [stockMap, isPaid] = await Promise.all([
+      this.medicinesService.getAvailableStock(medicineIds),
+      this.invoicesService.isPaid(row.appointmentId),
+    ]);
+
+    const items: PrescriptionItemResult[] = (itemRows ?? []).map((item) => ({
+      id: item.id,
+      medicineId: item.medicineId,
+      medicineCode: item.medicineCode,
+      medicineName: item.medicineName,
+      unit: item.unit,
+      quantity: Number(item.quantity),
+      unitPrice: Number(item.unitPrice),
+      dosage: item.dosage,
+      usageNote: item.usageNote,
+      instruction: item.usageNote,
+      availableStock: stockMap.get(item.medicineId) ?? 0,
+    }));
+
+    return {
+      id: row.id,
+      medicalRecordId: row.medicalRecordId,
+      appointmentId: row.appointmentId,
+      patientId: row.patientId,
+      patientCode: row.patientCode,
+      patientName: row.patientName,
+      doctorId: row.doctorId,
+      doctorName: row.doctorName,
+      status: row.status,
+      isPaid,
+      invoiceStatus: isPaid ? InvoiceStatus.Paid : row.latestInvoiceStatus,
+      note: row.note,
+      issuedAt: row.issuedAt,
+      dispensedBy: row.dispensedBy,
+      dispensedAt: row.dispensedAt,
+      cancelReason: row.cancelReason,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      items,
+      details: items,
+    };
+  }
+
+  /**
+   * Export cho TV5 (InventoryService.dispensePrescription):
+   * chuyển trạng thái đơn thuốc issued -> dispensed trong transaction của dược sĩ.
+   */
+  async markDispensed(
+    id: string,
+    pharmacistId: string,
+    manager: EntityManager,
+  ): Promise<Prescription> {
+    const repo = manager.getRepository(Prescription);
+    const prescription = await repo.findOne({
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (!prescription) {
+      throw AppError.notFound(ErrorCodes.PRESCRIPTION_NOT_FOUND, 'Không tìm thấy đơn thuốc.');
+    }
+
+    assertPrescriptionTransition(prescription.status, PrescriptionStatus.Dispensed);
+
+    prescription.status = PrescriptionStatus.Dispensed;
+    prescription.dispensedBy = pharmacistId;
+    prescription.dispensedAt = new Date();
+    return repo.save(prescription);
+  }
+
+  /**
+   * Export cho TV3 (InvoicesService.cancel):
+   * chuyển trạng thái đơn thuốc issued -> cancelled khi hủy hóa đơn bỏ phần thuốc.
+   */
+  async cancel(id: string, manager: EntityManager, reason?: string): Promise<Prescription> {
+    const repo = manager.getRepository(Prescription);
+    const prescription = await repo.findOne({
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (!prescription) {
+      throw AppError.notFound(ErrorCodes.PRESCRIPTION_NOT_FOUND, 'Không tìm thấy đơn thuốc.');
+    }
+
+    assertPrescriptionTransition(prescription.status, PrescriptionStatus.Cancelled);
+
+    prescription.status = PrescriptionStatus.Cancelled;
+    prescription.cancelReason = reason?.trim() || null;
+    return repo.save(prescription);
   }
 }
