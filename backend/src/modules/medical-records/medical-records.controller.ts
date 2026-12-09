@@ -1,10 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Audit } from '../../common/decorators/audit.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { AuditAction, Role } from '../../common/enums';
 import { AuthUser } from '../../common/types/auth-user.interface';
+import { UpsertPrescriptionDto } from '../prescriptions/dto/upsert-prescription.dto';
+import { PrescriptionsService } from '../prescriptions/prescriptions.service';
 import { CreateMedicalRecordDto } from './dto/create-medical-record.dto';
 import { UpdateMedicalRecordDto } from './dto/update-medical-record.dto';
 import { MedicalRecordsService } from './medical-records.service';
@@ -13,7 +15,10 @@ import { MedicalRecordsService } from './medical-records.service';
 @ApiBearerAuth('access-token')
 @Controller('medical-records')
 export class MedicalRecordsController {
-  constructor(private readonly medicalRecordsService: MedicalRecordsService) {}
+  constructor(
+    private readonly medicalRecordsService: MedicalRecordsService,
+    private readonly prescriptionsService: PrescriptionsService,
+  ) {}
 
   @Post()
   @Roles(Role.Doctor)
@@ -44,5 +49,18 @@ export class MedicalRecordsController {
     @CurrentUser() currentUser: AuthUser,
   ) {
     return this.medicalRecordsService.update(id, dto, currentUser);
+  }
+
+  @Put(':id/prescription')
+  @Roles(Role.Doctor)
+  @ApiOperation({
+    summary: 'Kê đơn / lưu nháp đơn thuốc cho bệnh án kèm cảnh báo tồn kho (TV4-03, BR-15)',
+  })
+  upsertPrescription(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpsertPrescriptionDto,
+    @CurrentUser() currentUser: AuthUser,
+  ) {
+    return this.prescriptionsService.upsertForMedicalRecord(id, dto, currentUser);
   }
 }
