@@ -4,13 +4,22 @@ import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
-import { PrescriptionStatus } from '../src/common/enums';
+import { PrescriptionStatus, Role } from '../src/common/enums';
 import { ErrorCodes } from '../src/common/errors/error-codes';
 import { InventoryService } from '../src/modules/inventory/inventory.service';
+
+/** Mau nhan vien do chinh test tao ra, khong phu thuoc du lieu seed demo. */
+interface StaffFixtures {
+  specialtyId: string;
+  pharmacistUserId: string;
+  doctorUserId: string;
+  doctorId: string;
+}
 
 describe('InventoryService PostgreSQL integration (TV5-03 & TV5-05)', () => {
   let dataSource: DataSource;
   let inventoryService: InventoryService;
+  let staff!: StaffFixtures;
 
   const createdPatientIds: string[] = [];
   const createdMedicineIds: string[] = [];
@@ -18,6 +27,8 @@ describe('InventoryService PostgreSQL integration (TV5-03 & TV5-05)', () => {
   const createdRecordIds: string[] = [];
   const createdAppointmentIds: string[] = [];
   const createdInvoiceIds: string[] = [];
+  // So thu tu tang dan, tranh trung UNIQUE (doctor_id, appointment_date, queue_number).
+  let queueSequence = 0;
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -26,6 +37,10 @@ describe('InventoryService PostgreSQL integration (TV5-03 & TV5-05)', () => {
 
     dataSource = moduleRef.get(DataSource);
     inventoryService = moduleRef.get(InventoryService);
+
+    // Idempotent: bang da co san thi khong lam gi.
+    await dataSource.runMigrations();
+    staff = await seedStaffFixtures(dataSource);
   });
 
   afterAll(async () => {
@@ -67,16 +82,19 @@ describe('InventoryService PostgreSQL integration (TV5-03 & TV5-05)', () => {
       ]);
       await dataSource.query(`DELETE FROM medicines WHERE id = ANY($1)`, [createdMedicineIds]);
     }
+    if (staff) {
+      await dataSource.query(`DELETE FROM doctors WHERE id = $1`, [staff.doctorId]);
+      await dataSource.query(`DELETE FROM users WHERE id = ANY($1)`, [
+        [staff.pharmacistUserId, staff.doctorUserId],
+      ]);
+      await dataSource.query(`DELETE FROM specialties WHERE id = $1`, [staff.specialtyId]);
+    }
     await dataSource.destroy();
   });
 
   async function seedTestVisit(options: { invoicePaid: boolean; prescribedQty: number }) {
-    const [{ id: pharmacistId }] = (await dataSource.query(
-      `SELECT id FROM users WHERE role = 'pharmacist' LIMIT 1`,
-    )) as Array<{ id: string }>;
-    const [{ id: doctorId }] = (await dataSource.query(
-      `SELECT id FROM doctors LIMIT 1`,
-    )) as Array<{ id: string }>;
+    const pharmacistId = staff.pharmacistUserId;
+    const doctorId = staff.doctorId;
 
     const patientId = randomUUID();
     const patientCode = `BN-TEST-${patientId.slice(0, 8)}`;
@@ -106,10 +124,11 @@ describe('InventoryService PostgreSQL integration (TV5-03 & TV5-05)', () => {
     );
 
     const apptId = randomUUID();
+    queueSequence += 1;
     await dataSource.query(
       `INSERT INTO appointments (id, patient_id, doctor_id, appointment_date, source, status, queue_number)
        VALUES ($1, $2, $3, CURRENT_DATE, 'walk_in', 'completed', $4)`,
-      [apptId, patientId, doctorId, Math.floor(Math.random() * 100000) + 1000],
+      [apptId, patientId, doctorId, 9000 + queueSequence],
     );
     createdAppointmentIds.push(apptId);
 
@@ -208,3 +227,45 @@ describe('InventoryService PostgreSQL integration (TV5-03 & TV5-05)', () => {
     ]);
   });
 });
+
+/**
+ * Tao du lieu nhan vien toi thieu (chuyen khoa + duoc si + bac si) de test chay
+ * doc lap, khong phu thuoc `npm run seed` (truoc day test doc SELECT ... LIMIT 1
+ * tren bang doctors nen fail khi DB chua seed).
+ */
+async function seedStaffFixtures(ds: DataSource): Promise<StaffFixtures> {
+  const runId = randomUUID().replace(/-/g, '').slice(0, 10);
+
+  const specialtyId = randomUUID();
+  await ds.query(
+    `INSERT INTO specialties (id, name, description) VALUES ($1, $2, 'Du lieu test tich hop TV5')`,
+    [specialtyId, `TV5 Test Specialty ${runId}`],
+  );
+
+  const pharmacistUserId = randomUUID();
+  const doctorUserId = randomUUID();
+  // Khong dang nhap trong test nen password_hash chi can thoa NOT NULL.
+  await ds.query(
+    `INSERT INTO users (id, username, password_hash, full_name, role)
+     VALUES ($1, $2, 'e2e-not-used', 'Duoc Si Test TV5', $3),
+            ($4, $5, 'e2e-not-used', 'Bac Si Test TV5', $6)`,
+    [
+      pharmacistUserId,
+      `tv5_pharmacist_${runId}`,
+      Role.Pharmacist,
+      doctorUserId,
+      `tv5_doctor_${runId}`,
+      Role.Doctor,
+    ],
+  );
+
+  const doctorId = randomUUID();
+  await ds.query(
+    `INSERT INTO doctors (id, user_id, specialty_id, license_number)
+     VALUES ($1, $2, $3, $4)`,
+    [doctorId, doctorUserId, specialtyId, `TV5-LIC-${runId}`],
+  );
+
+  return { specialtyId, pharmacistUserId, doctorUserId, doctorId };
+}
+

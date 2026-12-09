@@ -7,11 +7,34 @@ on:
 
 jobs:
   backend:
-    name: Backend (lint + test)
+    name: Backend (lint + test + e2e)
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USERNAME: hospital
+      DB_PASSWORD: hospital_secret
+      DB_NAME: hospital_test
+      JWT_ACCESS_SECRET: ci_access_secret_change_me
+      JWT_REFRESH_SECRET: ci_refresh_secret_change_me
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: hospital_test
+          POSTGRES_USER: hospital
+          POSTGRES_PASSWORD: hospital_secret
+          TZ: Asia/Ho_Chi_Minh
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hospital -d hospital_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,6 +54,17 @@ jobs:
 
       - name: Unit test (Jest)
         run: npm run test
+
+      - name: Run database migrations
+        run: npm run migration:run
+
+      # Cac spec e2e tu tao du lieu rieng, buoc seed o day de kiem tra seed script
+      # van chay duoc tren DB trang truoc khi chay test.
+      - name: Seed demo data
+        run: npm run seed
+
+      - name: E2E test (RBAC & Ownership)
+        run: npm run test:e2e
 
   frontend:
     name: Frontend (lint + build)
