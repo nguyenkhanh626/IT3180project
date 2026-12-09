@@ -34,9 +34,10 @@ JWT_REFRESH_SECRET=ci_refresh_secret_change_me
 ## 2. Chạy test
 
 ```powershell
-cd backend
+# Repo dùng npm workspaces -> cài dependency 1 lần tại root (lockfile duy nhất ở root)
+npm install
 
-npm install                 # lần đầu
+cd backend
 npm run migration:run       # tạo schema (spec cũng gọi runMigrations() nên có thể bỏ qua)
 npm run seed                # (tùy chọn) dữ liệu demo; các spec tự tạo dữ liệu riêng
 npm run test:e2e            # chạy toàn bộ *.e2e-spec.ts
@@ -66,4 +67,6 @@ Khi các module trên merge, bổ sung lại vào `PROTECTED_ENDPOINTS` (và th�
 
 ## 5. CI
 
-`.github/workflows/ci.yml` (job `backend`) dựng service `postgres:16` với DB `hospital_test`, sau đó chạy: `npm ci` → `npm run lint` → `npm run test` → `npm run migration:run` → `npm run seed` → `npm run test:e2e`.
+`.github/workflows/ci.yml` (job `backend`) dựng service `postgres:16` với DB `hospital_test`, sau đó chạy: `npm ci` (tại **root** workspace) → `npm run lint` → `npm run test` → `npm run migration:run` → `npm run seed` → `npm run test:e2e`.
+
+> Lưu ý: repo là monorepo **npm workspaces** (`root package.json` khai báo `workspaces: [backend, frontend]`). npm luôn đọc `package-lock.json` ở **root workspace** kể cả khi `cd backend` rồi chạy npm, nên khi thêm/bớt dependency phải cập nhật lockfile tại root (`npm install` ở root rồi commit `package-lock.json`). `backend/package-lock.json` và `frontend/package-lock.json` chỉ còn dùng cho Docker build (build context riêng của từng service).
