@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Audit } from '../../common/decorators/audit.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { Role } from '../../common/enums';
+import { AuditAction, Role } from '../../common/enums';
 import { AuthUser } from '../../common/types/auth-user.interface';
 import { CancelInvoiceDto } from './dto/cancel-invoice.dto';
 import { PayInvoiceDto } from './dto/pay-invoice.dto';
@@ -31,6 +32,7 @@ export class InvoicesController {
 
   @Post(':id/pay')
   @Roles(Role.Receptionist, Role.Admin)
+  @Audit(AuditAction.PayInvoice, 'invoices')
   @ApiOperation({ summary: 'Thu tiền hóa đơn (tiền mặt hoặc chuyển khoản)' })
   pay(
     @Param('id', ParseUUIDPipe) id: string,
@@ -42,6 +44,7 @@ export class InvoicesController {
 
   @Post(':id/cancel')
   @Roles(Role.Receptionist, Role.Admin)
+  @Audit(AuditAction.CancelInvoice, 'invoices')
   @ApiOperation({ summary: 'Hủy hóa đơn (có thể bỏ phần thuốc và sinh lại hóa đơn)' })
   cancel(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelInvoiceDto) {
     return this.invoicesService.cancel(id, dto);
