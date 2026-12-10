@@ -7,6 +7,7 @@ import { CommonModule } from './common/common.module';
 import { SnakeNamingStrategy } from './database/snake-naming.strategy';
 import { HealthModule } from './health/health.module';
 import { AppointmentsModule } from './modules/appointments/appointments.module';
+import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { DoctorsModule } from './modules/doctors/doctors.module';
@@ -56,6 +57,8 @@ import { UsersModule } from './modules/users/users.module';
     }),
     CommonModule,
     HealthModule,
+    // AuditInterceptor toan cuc (chi hoat dong voi handler gan @Audit).
+    AuditModule,
     AuthModule,
     UsersModule,
     PatientsModule,

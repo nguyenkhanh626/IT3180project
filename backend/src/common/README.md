@@ -100,5 +100,26 @@ findAll(@Query() query: QueryPatientsDto) {
 
 ## 7. Audit (P1 - TV1-10)
 
-`@Audit(action, entity)` va `AuditInterceptor` moi la khung. TV1-10 se bo sung ghi bang
-`audit_logs` (user_id, action, entity, entity_id, before/after, ip).
+`AuditModule` (`modules/audit/`) dang ky `AuditInterceptor` toan cuc qua `APP_INTERCEPTOR`.
+Chi handler co gan `@Audit(action, entity?)` moi ghi vao bang `audit_logs`
+(`user_id`, `action`, `entity`, `entity_id`, `before`/`after` JSONB, `ip`, `created_at`).
+
+```ts
+@Post(':id/finalize')
+@Audit(AuditAction.FinalizeRecord, 'medical_records')
+finalize() {}
+```
+
+- `before`: `SELECT * FROM <entity> WHERE id = :id` TRUOC khi handler chay (bo qua voi
+  `CREATE_RECORD`; tat bang `@Audit(..., { captureBefore: false })`).
+- `after`: ket qua handler tra ve; neu handler khong tra du lieu thi doc lai ban ghi.
+- `entity_id` lay tu route param (mac dinh `id`; doi bang `{ entityParam: '...' }`).
+- `ip` uu tien `x-forwarded-for` roi `request.ip`, chuan hoa ve dinh dang `inet` (sai -> null).
+- Cot nhay cam (`password_hash`, `token_hash`...) duoc thay bang `[REDACTED]`.
+- Chi chup snapshot tren whitelist bang nghiep vu (`medical_records`, `invoices`,
+  `prescriptions`, `users`, ...) de tranh injection qua ten bang.
+- Ghi log chay nen: loi ghi log chi log warning, khong lam hong/cham request chinh.
+
+Cac thao tac da gan: chot benh an (`medical-records`), thanh toan / huy hoa don
+(`invoices`), phat thuoc (`prescriptions`), nhap kho (`inventory`), khoa/mo khoa tai
+khoan (`users`).

@@ -11,8 +11,9 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Audit } from '../../common/decorators/audit.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { Role } from '../../common/enums';
+import { AuditAction, Role } from '../../common/enums';
 import { CreateUserDto } from './dto/create-user.dto';
 import { QueryUsersDto } from './dto/query-users.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -52,6 +53,7 @@ export class UsersController {
   }
 
   @Patch(':id')
+  @Audit(AuditAction.ToggleUser, 'users')
   @ApiOperation({ summary: 'Cap nhat thong tin / khoa - mo khoa tai khoan' })
   @ApiOkResponse({ type: AdminUserDto })
   update(
