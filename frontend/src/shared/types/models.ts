@@ -4,6 +4,7 @@ import type {
   InvoiceStatus,
   PaymentMethod,
   Role,
+  ServiceOrderStatus,
   ServiceType,
 } from './enums';
 
@@ -334,6 +335,21 @@ export interface MedicalRecordPatientSummary {
   insuranceExpiry: string | null;
 }
 
+export interface ServiceOrderItem {
+  id: string;
+  medicalRecordId: string;
+  serviceId: string;
+  serviceCode: string | null;
+  serviceName: string | null;
+  serviceType: ServiceType | null;
+  unitPrice: number;
+  status: ServiceOrderStatus;
+  resultText: string | null;
+  performedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface MedicalRecordDetail {
   id: string;
   appointmentId: string;
@@ -366,6 +382,7 @@ export interface MedicalRecordDetail {
   updatedAt?: string;
   patient?: MedicalRecordPatientSummary | null;
   prescription?: PrescriptionDetail | null;
+  serviceOrders?: ServiceOrderItem[];
 }
 
 export interface PrescriptionStockWarning {

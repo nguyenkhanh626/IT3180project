@@ -2,6 +2,7 @@ import { http } from '@/shared/api/client';
 import type {
   FinalizeMedicalRecordResponse,
   MedicalRecordDetail,
+  ServiceOrderItem,
   UpsertPrescriptionResult,
 } from '@/shared/types/models';
 
@@ -70,5 +71,31 @@ export async function finalizeMedicalRecord(id: string): Promise<FinalizeMedical
   const { data } = await http.post<FinalizeMedicalRecordResponse>(
     `/medical-records/${id}/finalize`,
   );
+  return data;
+}
+
+export async function createServiceOrders(
+  medicalRecordId: string,
+  serviceIds: string[],
+): Promise<ServiceOrderItem[]> {
+  const { data } = await http.post<ServiceOrderItem[]>(
+    `/medical-records/${medicalRecordId}/service-orders`,
+    { serviceIds },
+  );
+  return data;
+}
+
+export async function updateServiceOrderResult(
+  serviceOrderId: string,
+  resultText: string,
+): Promise<ServiceOrderItem> {
+  const { data } = await http.patch<ServiceOrderItem>(`/service-orders/${serviceOrderId}/result`, {
+    resultText,
+  });
+  return data;
+}
+
+export async function cancelServiceOrder(serviceOrderId: string): Promise<ServiceOrderItem> {
+  const { data } = await http.patch<ServiceOrderItem>(`/service-orders/${serviceOrderId}/cancel`);
   return data;
 }

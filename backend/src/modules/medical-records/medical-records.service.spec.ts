@@ -6,6 +6,8 @@ import {
   MedicalRecordStatus,
   PrescriptionStatus,
   Role,
+  ServiceOrderStatus,
+  ServiceType,
 } from '../../common/enums';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCodes } from '../../common/errors/error-codes';
@@ -14,6 +16,7 @@ import { AuthUser } from '../../common/types/auth-user.interface';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { Appointment } from '../appointments/entities/appointment.entity';
 import { Icd10 } from '../catalog/entities/icd10.entity';
+import { Service } from '../catalog/entities/service.entity';
 import { Doctor } from '../doctors/entities/doctor.entity';
 import { Invoice } from '../invoices/entities/invoice.entity';
 import { InvoicesService } from '../invoices/invoices.service';
@@ -27,7 +30,14 @@ describe('MedicalRecordsService (TV4-01, TV4-02, TV4-04)', () => {
   let dataSource: { transaction: jest.Mock; query: jest.Mock };
   let doctorRepo: { findOne: jest.Mock };
   let recordRepo: { findOne: jest.Mock; create: jest.Mock; save: jest.Mock };
-  let serviceOrderRepo: { count: jest.Mock };
+  let serviceOrderRepo: {
+    count: jest.Mock;
+    find: jest.Mock;
+    findOne: jest.Mock;
+    create: jest.Mock;
+    save: jest.Mock;
+  };
+  let catalogServiceRepo: { find: jest.Mock };
   let icd10Repo: { findOne: jest.Mock };
   let appointmentsService: { markInProgress: jest.Mock; markCompleted: jest.Mock };
   let invoicesService: { createForVisit: jest.Mock };
@@ -48,7 +58,29 @@ describe('MedicalRecordsService (TV4-01, TV4-02, TV4-04)', () => {
         id: entity.id ?? 'record-1',
       })),
     };
-    serviceOrderRepo = { count: jest.fn().mockResolvedValue(0) };
+    serviceOrderRepo = {
+      count: jest.fn().mockResolvedValue(0),
+      find: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn(),
+      create: jest.fn((input: Partial<ServiceOrder>) => input as ServiceOrder),
+      save: jest.fn(async (input: ServiceOrder | ServiceOrder[]) => {
+        if (Array.isArray(input)) {
+          return input.map((item, idx) => ({
+            ...item,
+            id: item.id ?? `so-${idx + 1}`,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          }));
+        }
+        return {
+          ...input,
+          id: input.id ?? 'so-1',
+          createdAt: input.createdAt ?? new Date(),
+          updatedAt: new Date(),
+        };
+      }),
+    };
+    catalogServiceRepo = { find: jest.fn().mockResolvedValue([]) };
     icd10Repo = { findOne: jest.fn() };
     appointmentsService = {
       markInProgress: jest.fn(),
@@ -69,6 +101,9 @@ describe('MedicalRecordsService (TV4-01, TV4-02, TV4-04)', () => {
         if (entity === ServiceOrder) {
           return serviceOrderRepo as unknown as Repository<ServiceOrder>;
         }
+        if (entity === Service) {
+          return catalogServiceRepo as unknown as Repository<Service>;
+        }
         throw new Error('Unexpected repository');
       }) as unknown as EntityManager['getRepository'],
     };
@@ -83,6 +118,7 @@ describe('MedicalRecordsService (TV4-01, TV4-02, TV4-04)', () => {
     service = new MedicalRecordsService(
       dataSource as unknown as DataSource,
       recordRepo as unknown as Repository<MedicalRecord>,
+      serviceOrderRepo as unknown as Repository<ServiceOrder>,
       doctorRepo as unknown as Repository<Doctor>,
       icd10Repo as unknown as Repository<Icd10>,
       appointmentsService as unknown as AppointmentsService,
@@ -554,6 +590,140 @@ describe('MedicalRecordsService (TV4-01, TV4-02, TV4-04)', () => {
       ).rejects.toMatchObject({
         httpStatus: HttpStatus.BAD_REQUEST,
         code: ErrorCodes.INVALID_DATE_RANGE,
+      });
+    });
+  });
+
+  describe('serviceOrders (TV4-08)', () => {
+    it('chỉ định dịch vụ lab/imaging và snapshot đơn giá hiện tại (BR-15)', async () => {
+      doctorRepo.findOne.mockResolvedValue(doctorEntity);
+      recordRepo.findOne.mockResolvedValue({
+        id: 'record-1',
+        doctorId: 'doctor-1',
+        status: MedicalRecordStatus.InProgress,
+      } as MedicalRecord);
+      catalogServiceRepo.find.mockResolvedValue([
+        {
+          id: 'svc-lab-1',
+          code: 'XN-CTM',
+          name: 'Tổng phân tích tế bào máu',
+          type: ServiceType.Lab,
+          price: 120000,
+          isActive: true,
+        },
+        {
+          id: 'svc-img-1',
+          code: 'CDHA-XQ',
+          name: 'Chụp X-quang ngực thẳng',
+          type: ServiceType.Imaging,
+          price: 180000,
+          isActive: true,
+        },
+      ]);
+
+      const created = await service.createServiceOrders(
+        'record-1',
+        { serviceIds: ['svc-lab-1', 'svc-img-1'] },
+        doctorUser,
+      );
+
+      expect(created).toHaveLength(2);
+      expect(created[0].unitPrice).toBe(120000);
+      expect(created[0].status).toBe(ServiceOrderStatus.Ordered);
+      expect(created[1].serviceType).toBe(ServiceType.Imaging);
+    });
+
+    it('từ chối chỉ định dịch vụ loại consultation (400 INVALID_SERVICE_TYPE)', async () => {
+      doctorRepo.findOne.mockResolvedValue(doctorEntity);
+      recordRepo.findOne.mockResolvedValue({
+        id: 'record-1',
+        doctorId: 'doctor-1',
+        status: MedicalRecordStatus.InProgress,
+      } as MedicalRecord);
+      catalogServiceRepo.find.mockResolvedValue([
+        {
+          id: 'svc-consult-1',
+          code: 'KHAM-NOI',
+          name: 'Khám Nội tổng quát',
+          type: ServiceType.Consultation,
+          price: 150000,
+          isActive: true,
+        },
+      ]);
+
+      await expect(
+        service.createServiceOrders('record-1', { serviceIds: ['svc-consult-1'] }, doctorUser),
+      ).rejects.toMatchObject({
+        httpStatus: HttpStatus.BAD_REQUEST,
+        code: ErrorCodes.INVALID_SERVICE_TYPE,
+      });
+    });
+
+    it('nhập kết quả cận lâm sàng chuyển ordered -> completed và lưu performedAt', async () => {
+      doctorRepo.findOne.mockResolvedValue(doctorEntity);
+      serviceOrderRepo.findOne.mockResolvedValue({
+        id: 'so-1',
+        medicalRecordId: 'record-1',
+        serviceId: 'svc-lab-1',
+        unitPrice: 120000,
+        status: ServiceOrderStatus.Ordered,
+        resultText: null,
+        performedAt: null,
+        medicalRecord: {
+          id: 'record-1',
+          doctorId: 'doctor-1',
+          status: MedicalRecordStatus.InProgress,
+        },
+        service: {
+          id: 'svc-lab-1',
+          code: 'XN-CTM',
+          name: 'Tổng phân tích tế bào máu',
+          type: ServiceType.Lab,
+        },
+      });
+
+      const updated = await service.updateServiceOrderResult(
+        'so-1',
+        { resultText: 'Bạch cầu 7.8 G/L - bình thường' },
+        doctorUser,
+      );
+
+      expect(updated.status).toBe(ServiceOrderStatus.Completed);
+      expect(updated.resultText).toBe('Bạch cầu 7.8 G/L - bình thường');
+      expect(updated.performedAt).toBeInstanceOf(Date);
+    });
+
+    it('hủy chỉ định cận lâm sàng chuyển ordered -> cancelled và chặn hủy lần hai (409)', async () => {
+      doctorRepo.findOne.mockResolvedValue(doctorEntity);
+      serviceOrderRepo.findOne.mockResolvedValueOnce({
+        id: 'so-1',
+        medicalRecordId: 'record-1',
+        serviceId: 'svc-lab-1',
+        unitPrice: 120000,
+        status: ServiceOrderStatus.Ordered,
+        medicalRecord: {
+          id: 'record-1',
+          doctorId: 'doctor-1',
+          status: MedicalRecordStatus.InProgress,
+        },
+      });
+
+      const cancelled = await service.cancelServiceOrder('so-1', doctorUser);
+      expect(cancelled.status).toBe(ServiceOrderStatus.Cancelled);
+
+      serviceOrderRepo.findOne.mockResolvedValueOnce({
+        id: 'so-1',
+        status: ServiceOrderStatus.Completed,
+        medicalRecord: {
+          id: 'record-1',
+          doctorId: 'doctor-1',
+          status: MedicalRecordStatus.InProgress,
+        },
+      });
+
+      await expect(service.cancelServiceOrder('so-1', doctorUser)).rejects.toMatchObject({
+        httpStatus: HttpStatus.CONFLICT,
+        code: ErrorCodes.INVALID_TRANSITION,
       });
     });
   });

@@ -1,17 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchAppointments } from '@/shared/api/appointments.api';
-import { searchIcd10 } from '@/shared/api/catalog.api';
+import { fetchServices, searchIcd10 } from '@/shared/api/catalog.api';
 import {
+  cancelServiceOrder,
+  createServiceOrders,
   finalizeMedicalRecord,
   getMedicalRecord,
   startExamination,
   updateMedicalRecord,
   type UpdateMedicalRecordPayload,
+  updateServiceOrderResult,
   upsertPrescription,
   type UpsertPrescriptionPayload,
 } from '@/shared/api/examination.api';
 import { getMedicines } from '@/shared/api/medicines.api';
 import { getPatientHistory } from '@/shared/api/patients.api';
+import { ServiceType } from '@/shared/types/enums';
 
 export const examinationKeys = {
   all: ['examination'] as const,
@@ -21,6 +25,7 @@ export const examinationKeys = {
     [...examinationKeys.all, 'patient-history', patientId] as const,
   icd10: (keyword: string) => [...examinationKeys.all, 'icd10', keyword] as const,
   medicines: (keyword: string) => [...examinationKeys.all, 'medicines', keyword] as const,
+  clinicalServices: () => [...examinationKeys.all, 'clinical-services'] as const,
 };
 
 /**
@@ -124,5 +129,66 @@ export function useMedicinesSearchQuery(keyword: string) {
     queryKey: examinationKeys.medicines(trimmed),
     queryFn: () => getMedicines({ q: trimmed || undefined, limit: 20, isActive: true }),
     staleTime: 15_000,
+  });
+}
+
+export function useClinicalServicesQuery() {
+  return useQuery({
+    queryKey: examinationKeys.clinicalServices(),
+    queryFn: async () => {
+      const all = await fetchServices({ isActive: true });
+      return all.filter((s) => s.type === ServiceType.Lab || s.type === ServiceType.Imaging);
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useCreateServiceOrdersMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      medicalRecordId,
+      serviceIds,
+    }: {
+      medicalRecordId: string;
+      serviceIds: string[];
+    }) => createServiceOrders(medicalRecordId, serviceIds),
+    onSuccess: (_res, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: examinationKeys.record(variables.medicalRecordId),
+      });
+    },
+  });
+}
+
+export function useUpdateServiceOrderResultMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      serviceOrderId,
+      resultText,
+    }: {
+      medicalRecordId: string;
+      serviceOrderId: string;
+      resultText: string;
+    }) => updateServiceOrderResult(serviceOrderId, resultText),
+    onSuccess: (_res, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: examinationKeys.record(variables.medicalRecordId),
+      });
+    },
+  });
+}
+
+export function useCancelServiceOrderMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ serviceOrderId }: { medicalRecordId: string; serviceOrderId: string }) =>
+      cancelServiceOrder(serviceOrderId),
+    onSuccess: (_res, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: examinationKeys.record(variables.medicalRecordId),
+      });
+    },
   });
 }
