@@ -438,6 +438,22 @@ export interface RevenueReportResponse {
   daily: DailyRevenueItem[];
 }
 
+/** Một dòng trong báo cáo top bệnh (reports/top-diseases - TV4-07). */
+export interface TopDiseaseItem {
+  icd10Code: string;
+  icd10Name: string;
+  count: number;
+  percentage: number;
+}
+
+export interface TopDiseasesReportResponse {
+  from: string;
+  to: string;
+  limit: number;
+  totalCases: number;
+  items: TopDiseaseItem[];
+}
+
 /** Chuyên khoa (specialties) trả về từ GET /specialties. */
 export interface Specialty {
   id: string;

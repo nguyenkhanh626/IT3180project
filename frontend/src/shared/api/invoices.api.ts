@@ -1,11 +1,6 @@
 import { http } from '@/shared/api/client';
 import type { InvoiceStatus, PaymentMethod } from '@/shared/types/enums';
-import type {
-  Invoice,
-  InvoiceListItem,
-  PaginatedMetaResponse,
-  RevenueReportResponse,
-} from '@/shared/types/models';
+import type { Invoice, InvoiceListItem, PaginatedMetaResponse } from '@/shared/types/models';
 
 export interface QueryInvoicesParams {
   status?: InvoiceStatus;
@@ -55,13 +50,5 @@ export async function cancelInvoice(
   payload: CancelInvoicePayload,
 ): Promise<CancelInvoiceResponse> {
   const { data } = await http.post<CancelInvoiceResponse>(`/invoices/${id}/cancel`, payload);
-  return data;
-}
-
-export async function getRevenueReport(params?: {
-  from?: string;
-  to?: string;
-}): Promise<RevenueReportResponse> {
-  const { data } = await http.get<RevenueReportResponse>('/reports/revenue', { params });
   return data;
 }
