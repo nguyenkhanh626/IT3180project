@@ -1,0 +1,1 @@
+# Giữ thư mục results/ trong git; JSON tóm tắt k6 sinh ra khi chạy sẽ không được commit.
