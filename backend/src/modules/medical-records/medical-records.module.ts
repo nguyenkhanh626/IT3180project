@@ -9,6 +9,7 @@ import { MedicalRecord } from './entities/medical-record.entity';
 import { ServiceOrder } from './entities/service-order.entity';
 import { MedicalRecordsController } from './medical-records.controller';
 import { MedicalRecordsService } from './medical-records.service';
+import { TopDiseasesReportController } from './top-diseases-report.controller';
 
 @Module({
   imports: [
@@ -17,7 +18,7 @@ import { MedicalRecordsService } from './medical-records.service';
     InvoicesModule,
     PrescriptionsModule,
   ],
-  controllers: [MedicalRecordsController],
+  controllers: [MedicalRecordsController, TopDiseasesReportController],
   providers: [MedicalRecordsService],
   exports: [MedicalRecordsService],
 })

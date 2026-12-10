@@ -13,6 +13,7 @@ import { Invoice } from '../invoices/entities/invoice.entity';
 import { InvoicesService } from '../invoices/invoices.service';
 import { PrescriptionsService } from '../prescriptions/prescriptions.service';
 import { CreateMedicalRecordDto } from './dto/create-medical-record.dto';
+import { QueryTopDiseasesDto } from './dto/query-top-diseases.dto';
 import { UpdateMedicalRecordDto } from './dto/update-medical-record.dto';
 import { MedicalRecord } from './entities/medical-record.entity';
 import { ServiceOrder } from './entities/service-order.entity';
@@ -99,6 +100,21 @@ export interface MedicalRecordDetailResponse {
 export interface FinalizeMedicalRecordResponse {
   medicalRecord: MedicalRecordDetailResponse;
   invoice: Invoice;
+}
+
+export interface TopDiseaseReportItem {
+  icd10Code: string;
+  icd10Name: string;
+  count: number;
+  percentage: number;
+}
+
+export interface TopDiseasesReportResult {
+  from: string;
+  to: string;
+  limit: number;
+  totalCases: number;
+  items: TopDiseaseReportItem[];
 }
 
 @Injectable()
@@ -384,6 +400,84 @@ export class MedicalRecordsService {
     return {
       medicalRecord,
       invoice,
+    };
+  }
+
+  /**
+   * Báo cáo top bệnh theo mã ICD-10 của các bệnh án đã chốt (TV4-07).
+   */
+  async getTopDiseasesReport(query: QueryTopDiseasesDto): Promise<TopDiseasesReportResult> {
+    const todayStr = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }).format(new Date());
+    const defaultFrom = `${todayStr.slice(0, 7)}-01`;
+    const from = query.from ? query.from.slice(0, 10) : defaultFrom;
+    const to = query.to ? query.to.slice(0, 10) : todayStr;
+    const limit = query.limit ?? 10;
+
+    if (from > to) {
+      throw AppError.badRequest(
+        ErrorCodes.INVALID_DATE_RANGE,
+        'Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.',
+      );
+    }
+
+    const totalRows: Array<{ totalCases: string | number }> = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS "totalCases"
+       FROM medical_records mr
+       WHERE mr.status = $1
+         AND mr.icd10_code IS NOT NULL
+         AND (COALESCE(mr.finalized_at, mr.created_at) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN $2::date AND $3::date`,
+      [MedicalRecordStatus.Finalized, from, to],
+    );
+    const totalCases = Number(totalRows?.[0]?.totalCases ?? 0);
+
+    if (totalCases === 0) {
+      return {
+        from,
+        to,
+        limit,
+        totalCases: 0,
+        items: [],
+      };
+    }
+
+    const rows: Array<{
+      icd10Code: string;
+      icd10Name: string;
+      count: string | number;
+    }> = await this.dataSource.query(
+      `SELECT mr.icd10_code AS "icd10Code",
+              i.name_vi AS "icd10Name",
+              COUNT(*)::int AS "count"
+       FROM medical_records mr
+       JOIN icd10 i ON i.code = mr.icd10_code
+       WHERE mr.status = $1
+         AND mr.icd10_code IS NOT NULL
+         AND (COALESCE(mr.finalized_at, mr.created_at) AT TIME ZONE 'Asia/Ho_Chi_Minh')::date BETWEEN $2::date AND $3::date
+       GROUP BY mr.icd10_code, i.name_vi
+       ORDER BY "count" DESC, mr.icd10_code ASC
+       LIMIT $4`,
+      [MedicalRecordStatus.Finalized, from, to, limit],
+    );
+
+    const items: TopDiseaseReportItem[] = (rows ?? []).map((row) => {
+      const count = Number(row.count);
+      const percentage = Math.round((count / totalCases) * 1000) / 10;
+      return {
+        icd10Code: row.icd10Code,
+        icd10Name: row.icd10Name,
+        count,
+        percentage,
+      };
+    });
+
+    return {
+      from,
+      to,
+      limit,
+      totalCases,
+      items,
     };
   }
 
