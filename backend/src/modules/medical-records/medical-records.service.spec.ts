@@ -499,4 +499,62 @@ describe('MedicalRecordsService (TV4-01, TV4-02, TV4-04)', () => {
       expect(dbState.appointment.status).toBe(AppointmentStatus.InProgress);
     });
   });
+
+  describe('getTopDiseasesReport (TV4-07)', () => {
+    it('đếm bệnh án finalized theo mã ICD-10 và tính tỷ lệ % làm tròn 1 chữ số thập phân', async () => {
+      dataSource.query.mockResolvedValueOnce([{ totalCases: 20 }]).mockResolvedValueOnce([
+        { icd10Code: 'J06.9', icd10Name: 'Viêm đường hô hấp trên cấp', count: 9 },
+        { icd10Code: 'I10', icd10Name: 'Tăng huyết áp vô căn', count: 5 },
+      ]);
+
+      const report = await service.getTopDiseasesReport({
+        from: '2026-12-01',
+        to: '2026-12-10',
+        limit: 10,
+      });
+
+      expect(report.totalCases).toBe(20);
+      expect(report.items).toEqual([
+        {
+          icd10Code: 'J06.9',
+          icd10Name: 'Viêm đường hô hấp trên cấp',
+          count: 9,
+          percentage: 45,
+        },
+        {
+          icd10Code: 'I10',
+          icd10Name: 'Tăng huyết áp vô căn',
+          count: 5,
+          percentage: 25,
+        },
+      ]);
+    });
+
+    it('trả danh sách rỗng khi không có bệnh án finalized nào trong khoảng thời gian', async () => {
+      dataSource.query.mockResolvedValueOnce([{ totalCases: 0 }]);
+
+      const report = await service.getTopDiseasesReport({
+        from: '2026-12-01',
+        to: '2026-12-10',
+        limit: 10,
+      });
+
+      expect(report.totalCases).toBe(0);
+      expect(report.items).toEqual([]);
+      expect(dataSource.query).toHaveBeenCalledTimes(1);
+    });
+
+    it('trả về 400 INVALID_DATE_RANGE khi from > to', async () => {
+      await expect(
+        service.getTopDiseasesReport({
+          from: '2026-12-20',
+          to: '2026-12-10',
+          limit: 10,
+        }),
+      ).rejects.toMatchObject({
+        httpStatus: HttpStatus.BAD_REQUEST,
+        code: ErrorCodes.INVALID_DATE_RANGE,
+      });
+    });
+  });
 });
