@@ -1,10 +1,14 @@
 import {
   ArrowLeftOutlined,
   CheckCircleOutlined,
+  CloseCircleOutlined,
   DeleteOutlined,
+  ExperimentOutlined,
   EyeOutlined,
+  FileTextOutlined,
   LockOutlined,
   MedicineBoxOutlined,
+  PlusOutlined,
   SaveOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
@@ -22,6 +26,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Result,
   Row,
   Select,
@@ -42,22 +47,27 @@ import PageHeader from '@/components/PageHeader';
 import StatusTag from '@/components/StatusTag';
 import { ApiError } from '@/shared/api/client';
 import type { UpdateMedicalRecordPayload } from '@/shared/api/examination.api';
-import { Gender, MedicalRecordStatus } from '@/shared/types/enums';
+import { Gender, MedicalRecordStatus, ServiceOrderStatus, ServiceType } from '@/shared/types/enums';
 import type {
   FinalizeMedicalRecordResponse,
   Medicine,
   PatientHistoryItem,
   PrescriptionDetailItem,
   PrescriptionStockWarning,
+  ServiceOrderItem,
 } from '@/shared/types/models';
 import { formatDate, formatDateTime } from '@/shared/utils/format';
 import {
+  useCancelServiceOrderMutation,
+  useClinicalServicesQuery,
+  useCreateServiceOrdersMutation,
   useFinalizeMedicalRecordMutation,
   useIcd10SearchQuery,
   useMedicalRecordQuery,
   useMedicinesSearchQuery,
   usePatientHistoryForDoctorQuery,
   useUpdateMedicalRecordMutation,
+  useUpdateServiceOrderResultMutation,
   useUpsertPrescriptionMutation,
 } from './useExamination';
 
@@ -144,6 +154,9 @@ export function ExaminationPage() {
     FinalizeMedicalRecordResponse['invoice'] | null
   >(null);
   const [historyDrawerRecordId, setHistoryDrawerRecordId] = useState<string | null>(null);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [resultModalOrder, setResultModalOrder] = useState<ServiceOrderItem | null>(null);
+  const [resultTextInput, setResultTextInput] = useState('');
 
   useEffect(() => {
     const timer = window.setTimeout(() => setIcdDebounced(icdSearchInput), 300);
@@ -163,10 +176,14 @@ export function ExaminationPage() {
   const historyDetailQuery = useMedicalRecordQuery(historyDrawerRecordId);
   const icdSearchQuery = useIcd10SearchQuery(icdDebounced);
   const medicinesSearchQuery = useMedicinesSearchQuery(medDebounced);
+  const clinicalServicesQuery = useClinicalServicesQuery();
 
   const updateRecordMutation = useUpdateMedicalRecordMutation();
   const upsertPrescriptionMutation = useUpsertPrescriptionMutation();
   const finalizeMutation = useFinalizeMedicalRecordMutation();
+  const createServiceOrdersMutation = useCreateServiceOrdersMutation();
+  const updateServiceOrderResultMutation = useUpdateServiceOrderResultMutation();
+  const cancelServiceOrderMutation = useCancelServiceOrderMutation();
 
   useEffect(() => {
     if (!record) return;
@@ -442,6 +459,16 @@ export function ExaminationPage() {
       return;
     }
 
+    const pendingOrders = (record.serviceOrders ?? []).filter(
+      (order) => order.status === ServiceOrderStatus.Ordered,
+    );
+    if (pendingOrders.length > 0) {
+      message.error(
+        `Còn ${pendingOrders.length} chỉ định cận lâm sàng chưa có kết quả. Vui lòng nhập kết quả hoặc hủy trước khi chốt bệnh án.`,
+      );
+      return;
+    }
+
     Modal.confirm({
       title: 'Xác nhận chốt bệnh án',
       icon: <CheckCircleOutlined style={{ color: '#52c41a' }} />,
@@ -489,6 +516,173 @@ export function ExaminationPage() {
   const patient = record.patient;
   const patientAge = calcAge(patient?.dob);
   const bhytValid = isInsuranceValid(patient?.insuranceExpiry);
+
+  const serviceOrders = record.serviceOrders ?? [];
+  const pendingServiceOrderCount = serviceOrders.filter(
+    (order) => order.status === ServiceOrderStatus.Ordered,
+  ).length;
+  const completedServiceOrdersTotal = serviceOrders
+    .filter((order) => order.status === ServiceOrderStatus.Completed)
+    .reduce((sum, order) => sum + order.unitPrice, 0);
+
+  const handleOrderClinicalServices = async () => {
+    if (selectedServiceIds.length === 0) {
+      message.warning('Vui lòng chọn ít nhất một dịch vụ cận lâm sàng.');
+      return;
+    }
+    try {
+      await createServiceOrdersMutation.mutateAsync({
+        medicalRecordId: record.id,
+        serviceIds: selectedServiceIds,
+      });
+      setSelectedServiceIds([]);
+      message.success('Đã tạo chỉ định cận lâm sàng.');
+    } catch (err) {
+      message.error(err instanceof ApiError ? err.message : 'Chỉ định cận lâm sàng thất bại.');
+    }
+  };
+
+  const handleSubmitServiceOrderResult = async () => {
+    if (!resultModalOrder) return;
+    if (!resultTextInput.trim()) {
+      message.warning('Vui lòng nhập nội dung kết quả cận lâm sàng.');
+      return;
+    }
+    try {
+      await updateServiceOrderResultMutation.mutateAsync({
+        medicalRecordId: record.id,
+        serviceOrderId: resultModalOrder.id,
+        resultText: resultTextInput.trim(),
+      });
+      setResultModalOrder(null);
+      setResultTextInput('');
+      message.success('Đã lưu kết quả cận lâm sàng.');
+    } catch (err) {
+      message.error(err instanceof ApiError ? err.message : 'Lưu kết quả cận lâm sàng thất bại.');
+    }
+  };
+
+  const handleCancelServiceOrder = async (orderId: string) => {
+    try {
+      await cancelServiceOrderMutation.mutateAsync({
+        medicalRecordId: record.id,
+        serviceOrderId: orderId,
+      });
+      message.success('Đã hủy chỉ định cận lâm sàng.');
+    } catch (err) {
+      message.error(err instanceof ApiError ? err.message : 'Hủy chỉ định thất bại.');
+    }
+  };
+
+  const serviceOrderColumns: ColumnsType<ServiceOrderItem> = [
+    {
+      title: 'Dịch vụ',
+      key: 'service',
+      width: 240,
+      render: (_, row) => (
+        <div>
+          <Typography.Text strong>{row.serviceName ?? '—'}</Typography.Text>
+          {row.serviceCode ? (
+            <div>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {row.serviceCode}
+              </Typography.Text>
+            </div>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      title: 'Loại',
+      dataIndex: 'serviceType',
+      key: 'serviceType',
+      width: 130,
+      render: (type: ServiceType | null) =>
+        type === ServiceType.Lab ? (
+          <Tag color="purple">Xét nghiệm</Tag>
+        ) : type === ServiceType.Imaging ? (
+          <Tag color="cyan">CĐHA</Tag>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      title: 'Đơn giá',
+      dataIndex: 'unitPrice',
+      key: 'unitPrice',
+      width: 120,
+      align: 'right',
+      render: (price: number) => <MoneyText value={price} />,
+    },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'status',
+      key: 'status',
+      width: 130,
+      render: (status: ServiceOrderStatus) => <StatusTag status={status} />,
+    },
+    {
+      title: 'Kết quả',
+      key: 'resultText',
+      render: (_, row) =>
+        row.resultText ? (
+          <div>
+            <div>{row.resultText}</div>
+            {row.performedAt ? (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                Thực hiện: {formatDateTime(row.performedAt)}
+              </Typography.Text>
+            ) : null}
+          </div>
+        ) : (
+          <Typography.Text type="secondary">—</Typography.Text>
+        ),
+    },
+    ...(isFinalized
+      ? []
+      : [
+          {
+            title: 'Thao tác',
+            key: 'actions',
+            width: 195,
+            align: 'right' as const,
+            render: (_: unknown, row: ServiceOrderItem) =>
+              row.status === ServiceOrderStatus.Ordered ? (
+                <Space size={6}>
+                  <Button
+                    size="small"
+                    type="primary"
+                    ghost
+                    icon={<FileTextOutlined />}
+                    onClick={() => {
+                      setResultModalOrder(row);
+                      setResultTextInput(row.resultText ?? '');
+                    }}
+                  >
+                    Nhập KQ
+                  </Button>
+                  <Popconfirm
+                    title="Hủy chỉ định cận lâm sàng này?"
+                    okText="Hủy chỉ định"
+                    cancelText="Đóng"
+                    onConfirm={() => void handleCancelServiceOrder(row.id)}
+                  >
+                    <Button
+                      size="small"
+                      danger
+                      icon={<CloseCircleOutlined />}
+                      loading={cancelServiceOrderMutation.isPending}
+                    >
+                      Hủy
+                    </Button>
+                  </Popconfirm>
+                </Space>
+              ) : (
+                '—'
+              ),
+          },
+        ]),
+  ];
 
   const prescriptionColumns: ColumnsType<EditablePrescriptionRow> = [
     {
@@ -1120,6 +1314,79 @@ export function ExaminationPage() {
                 ),
               },
               {
+                key: 'service-orders',
+                label: (
+                  <span>
+                    <ExperimentOutlined /> Cận lâm sàng ({serviceOrders.length})
+                  </span>
+                ),
+                children: (
+                  <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                    {!isFinalized ? (
+                      <Row gutter={[12, 8]} align="middle">
+                        <Col xs={24} md={18}>
+                          <Select
+                            mode="multiple"
+                            allowClear
+                            showSearch
+                            optionFilterProp="label"
+                            style={{ width: '100%' }}
+                            placeholder="Chọn dịch vụ xét nghiệm hoặc chẩn đoán hình ảnh để chỉ định..."
+                            loading={clinicalServicesQuery.isLoading}
+                            value={selectedServiceIds}
+                            onChange={(vals) => setSelectedServiceIds(vals)}
+                            options={(clinicalServicesQuery.data ?? []).map((svc) => ({
+                              value: svc.id,
+                              label: `${svc.code} - ${svc.name} (${svc.type === ServiceType.Lab ? 'Xét nghiệm' : 'CĐHA'} · ${svc.price.toLocaleString('vi-VN')} ₫)`,
+                            }))}
+                          />
+                        </Col>
+                        <Col xs={24} md={6}>
+                          <Button
+                            type="primary"
+                            icon={<PlusOutlined />}
+                            block
+                            loading={createServiceOrdersMutation.isPending}
+                            disabled={selectedServiceIds.length === 0}
+                            onClick={() => void handleOrderClinicalServices()}
+                          >
+                            Chỉ định CLS
+                          </Button>
+                        </Col>
+                      </Row>
+                    ) : null}
+
+                    {pendingServiceOrderCount > 0 ? (
+                      <Alert
+                        type="warning"
+                        showIcon
+                        message={`Còn ${pendingServiceOrderCount} chỉ định cận lâm sàng đang chờ kết quả.`}
+                        description="Tất cả chỉ định cận lâm sàng cần được nhập kết quả (completed) hoặc hủy (cancelled) trước khi chốt bệnh án. Các dịch vụ hoàn thành sẽ tự động cộng vào hóa đơn."
+                      />
+                    ) : null}
+
+                    <Table<ServiceOrderItem>
+                      rowKey="id"
+                      size="small"
+                      pagination={false}
+                      columns={serviceOrderColumns}
+                      dataSource={serviceOrders}
+                      scroll={{ x: 820 }}
+                      locale={{
+                        emptyText: <Empty description="Chưa có chỉ định cận lâm sàng nào" />,
+                      }}
+                    />
+
+                    <div style={{ textAlign: 'right' }}>
+                      <Typography.Text type="secondary">
+                        Tổng tiền CLS đã hoàn thành (sẽ vào hóa đơn):{' '}
+                      </Typography.Text>
+                      <MoneyText value={completedServiceOrdersTotal} strong />
+                    </div>
+                  </Space>
+                ),
+              },
+              {
                 key: 'history',
                 label: 'Lịch sử',
                 children: (
@@ -1234,11 +1501,63 @@ export function ExaminationPage() {
             ) : (
               <Empty description="Không có đơn thuốc trong lượt khám này" />
             )}
+
+            {(historyDetail.serviceOrders ?? []).length > 0 ? (
+              <>
+                <Typography.Title level={5} style={{ margin: '8px 0 0' }}>
+                  Cận lâm sàng
+                </Typography.Title>
+                <Table<ServiceOrderItem>
+                  rowKey="id"
+                  size="small"
+                  pagination={false}
+                  dataSource={historyDetail.serviceOrders ?? []}
+                  columns={[
+                    { title: 'Dịch vụ', dataIndex: 'serviceName', key: 'serviceName' },
+                    {
+                      title: 'Trạng thái',
+                      dataIndex: 'status',
+                      key: 'status',
+                      width: 120,
+                      render: (st: ServiceOrderStatus) => <StatusTag status={st} />,
+                    },
+                    {
+                      title: 'Kết quả',
+                      dataIndex: 'resultText',
+                      key: 'resultText',
+                      render: (v?: string | null) => v || '—',
+                    },
+                  ]}
+                />
+              </>
+            ) : null}
           </Space>
         ) : (
           <Empty description="Không có dữ liệu bệnh án" />
         )}
       </Drawer>
+
+      {/* Modal nhập kết quả cận lâm sàng */}
+      <Modal
+        title={`Nhập kết quả: ${resultModalOrder?.serviceName ?? ''}`}
+        open={Boolean(resultModalOrder)}
+        okText="Lưu kết quả"
+        cancelText="Hủy"
+        confirmLoading={updateServiceOrderResultMutation.isPending}
+        onOk={() => void handleSubmitServiceOrderResult()}
+        onCancel={() => {
+          setResultModalOrder(null);
+          setResultTextInput('');
+        }}
+        destroyOnClose
+      >
+        <Input.TextArea
+          rows={5}
+          value={resultTextInput}
+          placeholder="Nhập kết quả xét nghiệm / chẩn đoán hình ảnh..."
+          onChange={(e) => setResultTextInput(e.target.value)}
+        />
+      </Modal>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { AuthUser } from '../../common/types/auth-user.interface';
 import { UpsertPrescriptionDto } from '../prescriptions/dto/upsert-prescription.dto';
 import { PrescriptionsService } from '../prescriptions/prescriptions.service';
 import { CreateMedicalRecordDto } from './dto/create-medical-record.dto';
+import { CreateServiceOrdersDto } from './dto/create-service-orders.dto';
 import { UpdateMedicalRecordDto } from './dto/update-medical-record.dto';
 import { MedicalRecordsService } from './medical-records.service';
 
@@ -73,5 +74,18 @@ export class MedicalRecordsController {
   })
   finalize(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() currentUser: AuthUser) {
     return this.medicalRecordsService.finalize(id, currentUser);
+  }
+
+  @Post(':id/service-orders')
+  @Roles(Role.Doctor)
+  @ApiOperation({
+    summary: 'Chỉ định dịch vụ cận lâm sàng (lab/imaging) kèm snapshot đơn giá (TV4-08, BR-15)',
+  })
+  createServiceOrders(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateServiceOrdersDto,
+    @CurrentUser() currentUser: AuthUser,
+  ) {
+    return this.medicalRecordsService.createServiceOrders(id, dto, currentUser);
   }
 }

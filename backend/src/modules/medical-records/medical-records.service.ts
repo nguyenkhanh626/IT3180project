@@ -1,20 +1,28 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
-import { MedicalRecordStatus, PrescriptionStatus, ServiceOrderStatus } from '../../common/enums';
+import { DataSource, In, Repository } from 'typeorm';
+import {
+  MedicalRecordStatus,
+  PrescriptionStatus,
+  ServiceOrderStatus,
+  ServiceType,
+} from '../../common/enums';
 import { AppError } from '../../common/errors/app-error';
 import { ErrorCodes } from '../../common/errors/error-codes';
 import { OwnershipService } from '../../common/services/ownership.service';
 import { AuthUser } from '../../common/types/auth-user.interface';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { Icd10 } from '../catalog/entities/icd10.entity';
+import { Service } from '../catalog/entities/service.entity';
 import { Doctor } from '../doctors/entities/doctor.entity';
 import { Invoice } from '../invoices/entities/invoice.entity';
 import { InvoicesService } from '../invoices/invoices.service';
 import { PrescriptionsService } from '../prescriptions/prescriptions.service';
 import { CreateMedicalRecordDto } from './dto/create-medical-record.dto';
+import { CreateServiceOrdersDto } from './dto/create-service-orders.dto';
 import { QueryTopDiseasesDto } from './dto/query-top-diseases.dto';
 import { UpdateMedicalRecordDto } from './dto/update-medical-record.dto';
+import { UpdateServiceOrderResultDto } from './dto/update-service-order-result.dto';
 import { MedicalRecord } from './entities/medical-record.entity';
 import { ServiceOrder } from './entities/service-order.entity';
 import {
@@ -51,6 +59,21 @@ export interface MedicalRecordPrescriptionResponse {
   updatedAt: Date;
   items: MedicalRecordPrescriptionItemResponse[];
   details: MedicalRecordPrescriptionItemResponse[];
+}
+
+export interface ServiceOrderDetailResponse {
+  id: string;
+  medicalRecordId: string;
+  serviceId: string;
+  serviceCode: string | null;
+  serviceName: string | null;
+  serviceType: ServiceType | null;
+  unitPrice: number;
+  status: ServiceOrderStatus;
+  resultText: string | null;
+  performedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export interface MedicalRecordDetailResponse {
@@ -95,6 +118,7 @@ export interface MedicalRecordDetailResponse {
     insuranceExpiry: string | null;
   } | null;
   prescription: MedicalRecordPrescriptionResponse | null;
+  serviceOrders: ServiceOrderDetailResponse[];
 }
 
 export interface FinalizeMedicalRecordResponse {
@@ -123,6 +147,8 @@ export class MedicalRecordsService {
     private readonly dataSource: DataSource,
     @InjectRepository(MedicalRecord)
     private readonly medicalRecordRepo: Repository<MedicalRecord>,
+    @InjectRepository(ServiceOrder)
+    private readonly serviceOrderRepo: Repository<ServiceOrder>,
     @InjectRepository(Doctor)
     private readonly doctorRepo: Repository<Doctor>,
     @InjectRepository(Icd10)
@@ -209,9 +235,12 @@ export class MedicalRecordsService {
 
     this.ownershipService.assertPatientAccess(currentUser, record.patientId);
 
-    const prescription = await this.loadPrescriptionForRecord(record.id);
+    const [prescription, serviceOrders] = await Promise.all([
+      this.loadPrescriptionForRecord(record.id),
+      this.loadServiceOrdersForRecord(record.id),
+    ]);
 
-    return this.toDetailResponse(record, prescription);
+    return this.toDetailResponse(record, prescription, serviceOrders);
   }
 
   /**
@@ -481,6 +510,241 @@ export class MedicalRecordsService {
     };
   }
 
+  /**
+   * Chỉ định dịch vụ cận lâm sàng (TV4-08, BR-15):
+   * - Chỉ cho phép dịch vụ loại lab / imaging đang hoạt động.
+   * - Snapshot đơn giá hiện tại của dịch vụ.
+   */
+  async createServiceOrders(
+    medicalRecordId: string,
+    dto: CreateServiceOrdersDto,
+    currentUser: AuthUser,
+  ): Promise<ServiceOrderDetailResponse[]> {
+    return this.dataSource.transaction(async (manager) => {
+      const doctorRepo = manager.getRepository(Doctor);
+      const recordRepo = manager.getRepository(MedicalRecord);
+      const serviceRepo = manager.getRepository(Service);
+      const orderRepo = manager.getRepository(ServiceOrder);
+
+      const doctor = await doctorRepo.findOne({ where: { userId: currentUser.id } });
+      if (!doctor) {
+        throw AppError.forbidden(
+          ErrorCodes.DOCTOR_NOT_FOUND,
+          'Tài khoản chưa được liên kết với hồ sơ bác sĩ.',
+        );
+      }
+
+      const record = await recordRepo.findOne({ where: { id: medicalRecordId } });
+      if (!record) {
+        throw AppError.notFound(ErrorCodes.MEDICAL_RECORD_NOT_FOUND, 'Không tìm thấy bệnh án.');
+      }
+
+      if (record.doctorId !== doctor.id) {
+        throw AppError.forbidden(
+          ErrorCodes.FORBIDDEN,
+          'Bạn không có quyền chỉ định cận lâm sàng cho bệnh án của bác sĩ khác.',
+        );
+      }
+
+      if (record.status === MedicalRecordStatus.Finalized) {
+        throw AppError.conflict(
+          ErrorCodes.RECORD_LOCKED,
+          'Bệnh án đã chốt và khóa, không thể thêm chỉ định cận lâm sàng.',
+        );
+      }
+
+      const uniqueServiceIds = Array.from(new Set(dto.serviceIds.filter(Boolean)));
+      const services = await serviceRepo.find({ where: { id: In(uniqueServiceIds) } });
+      const serviceMap = new Map(services.map((s) => [s.id, s]));
+
+      for (const serviceId of uniqueServiceIds) {
+        const svc = serviceMap.get(serviceId);
+        if (!svc) {
+          throw AppError.notFound(
+            ErrorCodes.SERVICE_NOT_FOUND,
+            `Không tìm thấy dịch vụ ${serviceId}.`,
+          );
+        }
+        if (!svc.isActive) {
+          throw AppError.badRequest(
+            ErrorCodes.VALIDATION_ERROR,
+            `Dịch vụ "${svc.name}" đã ngừng cung cấp.`,
+          );
+        }
+        if (svc.type !== ServiceType.Lab && svc.type !== ServiceType.Imaging) {
+          throw AppError.badRequest(
+            ErrorCodes.INVALID_SERVICE_TYPE,
+            `Chỉ được chỉ định dịch vụ cận lâm sàng (xét nghiệm hoặc chẩn đoán hình ảnh), không hỗ trợ "${svc.name}".`,
+          );
+        }
+      }
+
+      const entities = uniqueServiceIds.map((serviceId) => {
+        const svc = serviceMap.get(serviceId)!;
+        return orderRepo.create({
+          medicalRecordId,
+          serviceId,
+          unitPrice: Number(svc.price),
+          status: ServiceOrderStatus.Ordered,
+          resultText: null,
+          performedAt: null,
+        });
+      });
+
+      const saved = await orderRepo.save(entities);
+
+      return saved.map((order) => {
+        const svc = serviceMap.get(order.serviceId);
+        return this.toServiceOrderResponse({ ...order, service: svc });
+      });
+    });
+  }
+
+  /**
+   * Nhập kết quả cận lâm sàng (TV4-08): ordered -> completed.
+   */
+  async updateServiceOrderResult(
+    serviceOrderId: string,
+    dto: UpdateServiceOrderResultDto,
+    currentUser: AuthUser,
+  ): Promise<ServiceOrderDetailResponse> {
+    const doctor = await this.doctorRepo.findOne({ where: { userId: currentUser.id } });
+    if (!doctor) {
+      throw AppError.forbidden(
+        ErrorCodes.DOCTOR_NOT_FOUND,
+        'Tài khoản chưa được liên kết với hồ sơ bác sĩ.',
+      );
+    }
+
+    const order = await this.serviceOrderRepo.findOne({
+      where: { id: serviceOrderId },
+      relations: ['medicalRecord', 'service'],
+    });
+    if (!order || !order.medicalRecord) {
+      throw AppError.notFound(
+        ErrorCodes.SERVICE_ORDER_NOT_FOUND,
+        'Không tìm thấy chỉ định cận lâm sàng.',
+      );
+    }
+
+    if (order.medicalRecord.doctorId !== doctor.id) {
+      throw AppError.forbidden(
+        ErrorCodes.FORBIDDEN,
+        'Bạn không có quyền nhập kết quả cho bệnh án của bác sĩ khác.',
+      );
+    }
+
+    if (order.medicalRecord.status === MedicalRecordStatus.Finalized) {
+      throw AppError.conflict(
+        ErrorCodes.RECORD_LOCKED,
+        'Bệnh án đã chốt và khóa, không thể cập nhật kết quả cận lâm sàng.',
+      );
+    }
+
+    if (order.status !== ServiceOrderStatus.Ordered) {
+      throw AppError.conflict(
+        ErrorCodes.INVALID_TRANSITION,
+        `Chỉ được nhập kết quả khi chỉ định ở trạng thái ordered (hiện tại: ${order.status}).`,
+      );
+    }
+
+    const trimmedResult = dto.resultText.trim();
+    if (!trimmedResult) {
+      throw AppError.badRequest(
+        ErrorCodes.VALIDATION_ERROR,
+        'Nội dung kết quả cận lâm sàng không được để trống.',
+      );
+    }
+
+    order.resultText = trimmedResult;
+    order.status = ServiceOrderStatus.Completed;
+    order.performedAt = new Date();
+
+    const saved = await this.serviceOrderRepo.save(order);
+    return this.toServiceOrderResponse({ ...saved, service: order.service });
+  }
+
+  /**
+   * Hủy chỉ định cận lâm sàng (TV4-08): ordered -> cancelled.
+   */
+  async cancelServiceOrder(
+    serviceOrderId: string,
+    currentUser: AuthUser,
+  ): Promise<ServiceOrderDetailResponse> {
+    const doctor = await this.doctorRepo.findOne({ where: { userId: currentUser.id } });
+    if (!doctor) {
+      throw AppError.forbidden(
+        ErrorCodes.DOCTOR_NOT_FOUND,
+        'Tài khoản chưa được liên kết với hồ sơ bác sĩ.',
+      );
+    }
+
+    const order = await this.serviceOrderRepo.findOne({
+      where: { id: serviceOrderId },
+      relations: ['medicalRecord', 'service'],
+    });
+    if (!order || !order.medicalRecord) {
+      throw AppError.notFound(
+        ErrorCodes.SERVICE_ORDER_NOT_FOUND,
+        'Không tìm thấy chỉ định cận lâm sàng.',
+      );
+    }
+
+    if (order.medicalRecord.doctorId !== doctor.id) {
+      throw AppError.forbidden(
+        ErrorCodes.FORBIDDEN,
+        'Bạn không có quyền hủy chỉ định cho bệnh án của bác sĩ khác.',
+      );
+    }
+
+    if (order.medicalRecord.status === MedicalRecordStatus.Finalized) {
+      throw AppError.conflict(
+        ErrorCodes.RECORD_LOCKED,
+        'Bệnh án đã chốt và khóa, không thể hủy chỉ định cận lâm sàng.',
+      );
+    }
+
+    if (order.status !== ServiceOrderStatus.Ordered) {
+      throw AppError.conflict(
+        ErrorCodes.INVALID_TRANSITION,
+        `Chỉ được hủy chỉ định khi đang ở trạng thái ordered (hiện tại: ${order.status}).`,
+      );
+    }
+
+    order.status = ServiceOrderStatus.Cancelled;
+
+    const saved = await this.serviceOrderRepo.save(order);
+    return this.toServiceOrderResponse({ ...saved, service: order.service });
+  }
+
+  private async loadServiceOrdersForRecord(
+    medicalRecordId: string,
+  ): Promise<ServiceOrderDetailResponse[]> {
+    const orders = await this.serviceOrderRepo.find({
+      where: { medicalRecordId },
+      relations: ['service'],
+      order: { createdAt: 'ASC' },
+    });
+    return (orders ?? []).map((order) => this.toServiceOrderResponse(order));
+  }
+
+  private toServiceOrderResponse(order: ServiceOrder): ServiceOrderDetailResponse {
+    return {
+      id: order.id,
+      medicalRecordId: order.medicalRecordId,
+      serviceId: order.serviceId,
+      serviceCode: order.service?.code ?? null,
+      serviceName: order.service?.name ?? null,
+      serviceType: order.service?.type ?? null,
+      unitPrice: Number(order.unitPrice),
+      status: order.status,
+      resultText: order.resultText,
+      performedAt: order.performedAt,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+    };
+  }
+
   private async loadPrescriptionForRecord(
     medicalRecordId: string,
   ): Promise<MedicalRecordPrescriptionResponse | null> {
@@ -569,6 +833,7 @@ export class MedicalRecordsService {
   private toDetailResponse(
     record: MedicalRecord,
     prescription: MedicalRecordPrescriptionResponse | null,
+    serviceOrders: ServiceOrderDetailResponse[],
   ): MedicalRecordDetailResponse {
     const patient = record.patient
       ? {
@@ -618,6 +883,7 @@ export class MedicalRecordsService {
       updatedAt: record.updatedAt,
       patient,
       prescription,
+      serviceOrders,
     };
   }
 }
