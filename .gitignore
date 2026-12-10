@@ -44,3 +44,7 @@ docker-compose.override.yml
 tmp/
 temp/
 *.local
+
+# ===== k6 (chi giu script, khong commit ket qua do) =====
+docs/k6/results/*.json
+
