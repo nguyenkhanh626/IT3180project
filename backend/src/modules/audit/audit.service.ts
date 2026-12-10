@@ -1,8 +1,24 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { isIP } from 'node:net';
-import { DataSource, Repository } from 'typeorm';
+import {
+  Between,
+  DataSource,
+  FindOperator,
+  FindOptionsWhere,
+  LessThan,
+  MoreThanOrEqual,
+  Repository,
+} from 'typeorm';
 import { AuditAction } from '../../common/enums';
+import { AppError } from '../../common/errors/app-error';
+import { ErrorCodes } from '../../common/errors/error-codes';
+import {
+  AuditActorDto,
+  AuditLogItemDto,
+  PaginatedAuditLogsDto,
+} from './dto/audit-log-response.dto';
+import { QueryAuditLogsDto } from './dto/query-audit-logs.dto';
 import { AuditLog } from './entities/audit-log.entity';
 
 /**
@@ -21,6 +37,15 @@ const SENSITIVE_KEYS = new Set([
 
 /** Gia tri thay the cho cot nhay cam. */
 const REDACTED = '[REDACTED]';
+
+/**
+ * Mui gio nghiep vu Asia/Ho_Chi_Minh la UTC+7 co dinh (khong co DST) nen co the
+ * doi ngay YYYY-MM-DD sang moc thoi gian tuyet doi ma khong can ham AT TIME ZONE
+ * tren tung dong - nho vay Postgres van dung duoc index ix_audit_logs_created_at.
+ */
+const ICT_OFFSET = '+07:00';
+
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Chi chup snapshot tren cac bang nghiep vu da biet. Nho whitelist nay ma
@@ -82,6 +107,50 @@ export class AuditService {
         `Khong ghi duoc audit log ${entry.action}/${entry.entity}: ${this.describeError(error)}`,
       );
     }
+  }
+
+  /**
+   * Danh sach nhat ky thao tac cho man quan tri (TV1-13): loc theo entity, action,
+   * nguoi thuc hien, id ban ghi va khoang thoi gian, sap xep moi nhat truoc.
+   */
+  async findAll(query: QueryAuditLogsDto): Promise<PaginatedAuditLogsDto> {
+    const where: FindOptionsWhere<AuditLog> = {};
+    if (query.entity) {
+      where.entity = query.entity;
+    }
+    if (query.action) {
+      where.action = query.action;
+    }
+    if (query.actorId) {
+      where.userId = query.actorId;
+    }
+    if (query.entityId) {
+      where.entityId = query.entityId;
+    }
+
+    const createdAt = this.resolveCreatedAtRange(query.from, query.to);
+    if (createdAt) {
+      where.createdAt = createdAt;
+    }
+
+    const [logs, total] = await this.auditLogRepo.findAndCount({
+      where,
+      // Chi de lay thong tin nguoi thuc hien; DTO chi map 4 truong an toan.
+      relations: { user: true },
+      order: { createdAt: 'DESC' },
+      skip: query.skip,
+      take: query.limit,
+    });
+
+    return {
+      data: logs.map((log) => this.toItemDto(log)),
+      meta: {
+        total,
+        page: query.page,
+        limit: query.limit,
+        totalPages: query.limit > 0 ? Math.ceil(total / query.limit) : 0,
+      },
+    };
   }
 
   /**
@@ -152,6 +221,66 @@ export class AuditService {
       .replace(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/, '$1');
 
     return isIP(candidate) ? candidate : null;
+  }
+
+  /**
+   * Doi khoang ngay YYYY-MM-DD (gio nghiep vu) thanh dieu kien tren cot created_at.
+   * `to` duoc hieu la het ngay do (tinh ca 23:59:59.999).
+   */
+  private resolveCreatedAtRange(from?: string, to?: string): FindOperator<Date> | undefined {
+    const start = from ? this.startOfIctDay(from) : null;
+    const endExclusive = to ? new Date(this.startOfIctDay(to).getTime() + ONE_DAY_MS) : null;
+
+    if (start && endExclusive && start.getTime() >= endExclusive.getTime()) {
+      throw AppError.badRequest(
+        ErrorCodes.INVALID_DATE_RANGE,
+        'Khoang thoi gian khong hop le: from phai nho hon hoac bang to.',
+      );
+    }
+    if (start && endExclusive) {
+      return Between(start, new Date(endExclusive.getTime() - 1));
+    }
+    if (start) {
+      return MoreThanOrEqual(start);
+    }
+    if (endExclusive) {
+      return LessThan(endExclusive);
+    }
+    return undefined;
+  }
+
+  /** Moc 00:00:00 cua ngay YYYY-MM-DD theo gio Asia/Ho_Chi_Minh. */
+  private startOfIctDay(date: string): Date {
+    const parsed = new Date(`${date}T00:00:00${ICT_OFFSET}`);
+    if (Number.isNaN(parsed.getTime())) {
+      throw AppError.badRequest(ErrorCodes.INVALID_DATE_RANGE, 'Ngay loc khong hop le.');
+    }
+    return parsed;
+  }
+
+  /** Map entity -> DTO, chi lay cac truong an toan cua nguoi thuc hien. */
+  private toItemDto(log: AuditLog): AuditLogItemDto {
+    const actor: AuditActorDto | null = log.user
+      ? {
+          id: log.user.id,
+          username: log.user.username,
+          fullName: log.user.fullName,
+          role: log.user.role,
+        }
+      : null;
+
+    return {
+      id: log.id,
+      action: log.action,
+      entity: log.entity,
+      entityId: log.entityId,
+      userId: log.userId,
+      actor,
+      ip: log.ip,
+      createdAt: log.createdAt,
+      before: log.before,
+      after: log.after,
+    };
   }
 
   private describeError(error: unknown): string {

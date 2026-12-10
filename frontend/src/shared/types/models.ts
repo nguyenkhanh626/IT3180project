@@ -1,4 +1,5 @@
 import type {
+  AuditAction,
   Gender,
   InvoiceItemType,
   InvoiceStatus,
@@ -509,4 +510,26 @@ export interface ServiceListQuery {
   specialtyId?: string;
   type?: ServiceType;
   isActive?: boolean;
+}
+
+/** Người thực hiện thao tác trong audit log - chỉ gồm các trường an toàn của users. */
+export interface AuditActor {
+  id: string;
+  username: string;
+  fullName: string;
+  role: Role;
+}
+
+/** Một bản ghi nhật ký thao tác (audit_logs) trả về từ GET /audit-logs (TV1-13). */
+export interface AuditLogItem {
+  id: string;
+  action: AuditAction;
+  entity: string;
+  entityId: string | null;
+  userId: string | null;
+  actor: AuditActor | null;
+  ip: string | null;
+  createdAt: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
 }

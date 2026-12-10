@@ -203,6 +203,7 @@ const PROTECTED_ENDPOINTS: EndpointSpec[] = [
   },
   { method: 'get', path: '/api/reports/revenue', forbiddenRoles: ROLES_NOT_ADMIN },
   { method: 'get', path: '/api/reports/top-medicines', forbiddenRoles: ROLES_NOT_ADMIN },
+  { method: 'get', path: '/api/audit-logs', forbiddenRoles: ROLES_NOT_ADMIN },
 ];
 interface TokenUser {
   id: string;
