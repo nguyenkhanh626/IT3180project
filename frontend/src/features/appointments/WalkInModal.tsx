@@ -3,9 +3,10 @@ import { useState } from 'react';
 import { PatientPicker } from '@/features/patients';
 import { createWalkInAppointment } from '@/shared/api/appointments.api';
 import type { DoctorSummary } from '@/shared/api/doctors.api';
+import type { Patient } from '@/shared/types/models';
 
 interface WalkInFormValues {
-  patientId: string;
+  patient: Patient | null;
   doctorId: string;
   reason?: string;
 }
@@ -30,26 +31,32 @@ export function WalkInModal({
   const [submitting, setSubmitting] = useState(false);
 
   const handleFinish = async (values: WalkInFormValues) => {
-    setSubmitting(true);
-    try {
-      const created = await createWalkInAppointment({
-        patientId: values.patientId,
-        doctorId: values.doctorId,
-        appointmentDate,
-        reason: values.reason,
-      });
-      message.success(`Tiếp nhận vãng lai thành công — STT #${created.queueNumber ?? ''}`);
-      form.resetFields();
-      onSuccess();
-      onClose();
-    } catch (err: unknown) {
-      const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data
-        ?.message;
-      message.error(apiMsg || 'Tiếp nhận vãng lai thất bại.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const patientId = values.patient?.id;
+  if (!patientId) {
+    message.error('Vui lòng chọn bệnh nhân hợp lệ.');
+    return;
+  }
+
+  setSubmitting(true);
+  try {
+    const created = await createWalkInAppointment({
+      patientId,
+      doctorId: values.doctorId,
+      appointmentDate,
+      reason: values.reason,
+    });
+    message.success(`Tiếp nhận vãng lai thành công — STT #${created.queueNumber ?? ''}`);
+    form.resetFields();
+    onSuccess();
+    onClose();
+  } catch (err: unknown) {
+    const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data
+      ?.message;
+    message.error(apiMsg || 'Tiếp nhận vãng lai thất bại.');
+  } finally {
+    setSubmitting(false);
+  }
+};
 
   return (
     <Modal
@@ -67,7 +74,7 @@ export function WalkInModal({
     >
       <Form form={form} layout="vertical" onFinish={handleFinish}>
         <Form.Item
-          name="patientId"
+          name="patient"
           label="Bệnh nhân (tìm theo SĐT/CCCD/mã hoặc tạo mới)"
           rules={[{ required: true, message: 'Vui lòng chọn hoặc tạo hồ sơ bệnh nhân' }]}
         >
