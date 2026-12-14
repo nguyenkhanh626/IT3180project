@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import {
   InventoryReferenceType,
   InventoryTransactionType,
@@ -11,6 +11,7 @@ import { ErrorCodes } from '../../common/errors/error-codes';
 import { InvoicesService } from '../invoices/invoices.service';
 import { MedicineBatch } from '../medicines/entities/medicine-batch.entity';
 import { Medicine } from '../medicines/entities/medicine.entity';
+import { PrescriptionsService } from '../prescriptions/prescriptions.service';
 import { ImportInventoryDto } from './dto/import-inventory.dto';
 import { QueryTopMedicinesDto } from './dto/query-top-medicines.dto';
 import { InventoryTransaction } from './entities/inventory-transaction.entity';
@@ -116,6 +117,7 @@ export class InventoryService {
     @InjectRepository(MedicineBatch)
     private readonly batchRepo: Repository<MedicineBatch>,
     private readonly invoicesService: InvoicesService,
+    private readonly prescriptionsService: PrescriptionsService,
   ) {}
 
   async listBatchesByMedicine(medicineId: string): Promise<MedicineBatch[]> {
@@ -391,7 +393,7 @@ export class InventoryService {
         });
       }
 
-      const dispensedAt = await this.markPrescriptionDispensed(
+      const dispensedPrescription = await this.prescriptionsService.markDispensed(
         prescriptionId,
         pharmacistId,
         manager,
@@ -400,37 +402,10 @@ export class InventoryService {
       return {
         prescriptionId,
         status: PrescriptionStatus.Dispensed,
-        dispensedAt,
+        dispensedAt: dispensedPrescription.dispensedAt ?? new Date(),
         items: dispensedItems,
       };
     });
-  }
-
-  // TODO: Khi TV4 merge PrescriptionsModule vào main, gọi trực tiếp PrescriptionsService.markDispensed(id, pharmacistId, manager).
-  private async markPrescriptionDispensed(
-    prescriptionId: string,
-    pharmacistId: string,
-    manager: EntityManager,
-  ): Promise<Date> {
-    const updated: Array<{ dispensedAt: Date }> = await manager.query(
-      `UPDATE prescriptions
-       SET status = $1,
-           dispensed_by = $2,
-           dispensed_at = now(),
-           updated_at = now()
-       WHERE id = $3 AND status = $4
-       RETURNING dispensed_at AS "dispensedAt"`,
-      [PrescriptionStatus.Dispensed, pharmacistId, prescriptionId, PrescriptionStatus.Issued],
-    );
-
-    if (!updated || updated.length === 0) {
-      throw AppError.conflict(
-        ErrorCodes.INVALID_TRANSITION,
-        'Không thể cập nhật trạng thái đã phát cho đơn thuốc',
-      );
-    }
-
-    return updated[0].dispensedAt;
   }
 
   async getInventoryAlerts(todayInput?: Date | string): Promise<InventoryAlertsResult> {

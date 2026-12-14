@@ -8,6 +8,7 @@ import type {
 
 export interface QueryPrescriptionsParams {
   status?: PrescriptionStatus;
+  date?: string;
   page?: number;
   limit?: number;
 }

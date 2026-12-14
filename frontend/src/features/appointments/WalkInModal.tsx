@@ -31,32 +31,32 @@ export function WalkInModal({
   const [submitting, setSubmitting] = useState(false);
 
   const handleFinish = async (values: WalkInFormValues) => {
-  const patientId = values.patient?.id;
-  if (!patientId) {
-    message.error('Vui lòng chọn bệnh nhân hợp lệ.');
-    return;
-  }
+    const patientId = values.patient?.id;
+    if (!patientId) {
+      message.error('Vui lòng chọn bệnh nhân hợp lệ.');
+      return;
+    }
 
-  setSubmitting(true);
-  try {
-    const created = await createWalkInAppointment({
-      patientId,
-      doctorId: values.doctorId,
-      appointmentDate,
-      reason: values.reason,
-    });
-    message.success(`Tiếp nhận vãng lai thành công — STT #${created.queueNumber ?? ''}`);
-    form.resetFields();
-    onSuccess();
-    onClose();
-  } catch (err: unknown) {
-    const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data
-      ?.message;
-    message.error(apiMsg || 'Tiếp nhận vãng lai thất bại.');
-  } finally {
-    setSubmitting(false);
-  }
-};
+    setSubmitting(true);
+    try {
+      const created = await createWalkInAppointment({
+        patientId,
+        doctorId: values.doctorId,
+        appointmentDate,
+        reason: values.reason,
+      });
+      message.success(`Tiếp nhận vãng lai thành công — STT #${created.queueNumber ?? ''}`);
+      form.resetFields();
+      onSuccess();
+      onClose();
+    } catch (err: unknown) {
+      const apiMsg = (err as { response?: { data?: { message?: string } } })?.response?.data
+        ?.message;
+      message.error(apiMsg || 'Tiếp nhận vãng lai thất bại.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <Modal

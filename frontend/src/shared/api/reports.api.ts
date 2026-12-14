@@ -1,5 +1,9 @@
 import { http } from '@/shared/api/client';
-import type { RevenueReportResponse, TopDiseasesReportResponse } from '@/shared/types/models';
+import type {
+  RevenueReportResponse,
+  TopDiseasesReportResponse,
+  TopMedicinesReportResponse,
+} from '@/shared/types/models';
 
 /** Khoảng ngày dùng chung cho các API báo cáo: ?from=YYYY-MM-DD&to=YYYY-MM-DD. */
 export interface ReportRangeParams {
@@ -24,5 +28,15 @@ export async function getTopDiseasesReport(
   params: TopDiseasesParams = {},
 ): Promise<TopDiseasesReportResponse> {
   const { data } = await http.get<TopDiseasesReportResponse>('/reports/top-diseases', { params });
+  return data;
+}
+
+/** Báo cáo top thuốc đã cấp phát theo số lượng và doanh thu (GET /reports/top-medicines - TV5-10). */
+export async function getTopMedicinesReport(
+  params: TopDiseasesParams = {},
+): Promise<TopMedicinesReportResponse> {
+  const { data } = await http.get<TopMedicinesReportResponse>('/reports/top-medicines', {
+    params,
+  });
   return data;
 }

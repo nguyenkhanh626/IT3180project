@@ -1,10 +1,24 @@
 import { LogoutOutlined, MedicineBoxOutlined } from '@ant-design/icons';
-import { Avatar, Button, Layout, Menu, Space, Tag, Typography, theme, type MenuProps } from 'antd';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Layout,
+  Menu,
+  Space,
+  Tag,
+  Typography,
+  theme,
+  type MenuProps,
+} from 'antd';
 import { useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/auth/auth-context';
+import { getInventoryAlerts } from '@/shared/api/inventory.api';
 import { APP_NAME } from '@/shared/constants';
 import { NAV_BY_ROLE, ROLE_LABELS } from '@/shared/constants/navigation';
+import { Role } from '@/shared/types/enums';
 
 const { Header, Sider, Content, Footer } = Layout;
 const { Text, Title } = Typography;
@@ -15,12 +29,33 @@ export default function StaffLayout() {
   const location = useLocation();
   const { token } = theme.useToken();
 
+  const isPharmacist = user?.role === Role.Pharmacist;
+  const { data: alertsData } = useQuery({
+    queryKey: ['inventory-alerts'],
+    queryFn: () => getInventoryAlerts(),
+    enabled: isPharmacist,
+  });
+  const totalInventoryAlerts = alertsData?.summary.totalAlerts ?? 0;
+
   const items = useMemo<MenuProps['items']>(() => {
     if (!user) {
       return [];
     }
-    return NAV_BY_ROLE[user.role].map((nav) => ({ key: nav.path, label: nav.label }));
-  }, [user]);
+    return NAV_BY_ROLE[user.role].map((nav) => {
+      if (isPharmacist && nav.path === '/pharmacy/inventory' && totalInventoryAlerts > 0) {
+        return {
+          key: nav.path,
+          label: (
+            <Space size={8}>
+              <span>{nav.label}</span>
+              <Badge count={totalInventoryAlerts} overflowCount={99} size="small" />
+            </Space>
+          ),
+        };
+      }
+      return { key: nav.path, label: nav.label };
+    });
+  }, [user, isPharmacist, totalInventoryAlerts]);
 
   const selectedKey = useMemo(() => {
     if (!user) {

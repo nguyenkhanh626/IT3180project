@@ -10,6 +10,7 @@ import { ErrorCodes } from '../../common/errors/error-codes';
 import { InvoicesService } from '../invoices/invoices.service';
 import { MedicineBatch } from '../medicines/entities/medicine-batch.entity';
 import { Medicine } from '../medicines/entities/medicine.entity';
+import { PrescriptionsService } from '../prescriptions/prescriptions.service';
 import { InventoryTransaction } from './entities/inventory-transaction.entity';
 import { InventoryService } from './inventory.service';
 
@@ -61,11 +62,16 @@ describe('InventoryService (TV5-03, TV5-05, TV5-08, TV5-10)', () => {
       isPaid: jest.fn(),
     } as unknown as jest.Mocked<InvoicesService>;
 
+    const prescriptionsService = {
+      markDispensed: jest.fn(),
+    } as unknown as jest.Mocked<PrescriptionsService>;
+
     const service = new InventoryService(
       dataSource,
       medRepo as never,
       batchRepo as never,
       invoicesService,
+      prescriptionsService,
     );
 
     return {
@@ -76,6 +82,7 @@ describe('InventoryService (TV5-03, TV5-05, TV5-08, TV5-10)', () => {
       manager,
       dataSource,
       invoicesService,
+      prescriptionsService,
     };
   }
 
@@ -244,12 +251,17 @@ describe('InventoryService (TV5-03, TV5-05, TV5-08, TV5-10)', () => {
     });
 
     it('dispenses across two batches in FEFO order and records negative transactions', async () => {
-      const { service, manager, txRepo, invoicesService } = setupService();
+      const { service, manager, txRepo, invoicesService, prescriptionsService } = setupService();
       const d1 = addDays(new Date(), 30);
       const d2 = addDays(new Date(), 90);
       const dispensedAt = new Date();
 
       invoicesService.isPaid.mockResolvedValueOnce(true);
+      prescriptionsService.markDispensed.mockResolvedValueOnce({
+        id: 'pres-1',
+        status: PrescriptionStatus.Dispensed,
+        dispensedAt,
+      } as never);
       (manager.query as jest.Mock)
         .mockResolvedValueOnce([
           { id: 'pres-1', status: PrescriptionStatus.Issued, appointmentId: 'appt-1' },
@@ -280,12 +292,13 @@ describe('InventoryService (TV5-03, TV5-05, TV5-08, TV5-10)', () => {
           },
         ])
         .mockResolvedValueOnce([]) // update b-1
-        .mockResolvedValueOnce([]) // update b-2
-        .mockResolvedValueOnce([{ dispensedAt }]); // mark dispensed
+        .mockResolvedValueOnce([]); // update b-2
 
       const res = await service.dispensePrescription('pres-1', 'pharm-1');
 
+      expect(prescriptionsService.markDispensed).toHaveBeenCalledWith('pres-1', 'pharm-1', manager);
       expect(res.status).toBe(PrescriptionStatus.Dispensed);
+      expect(res.dispensedAt).toBe(dispensedAt);
       expect(res.items[0].batches).toEqual([
         { batchId: 'b-1', batchNo: 'LOT-1', expiryDate: d1, qty: 8 },
         { batchId: 'b-2', batchNo: 'LOT-2', expiryDate: d2, qty: 7 },

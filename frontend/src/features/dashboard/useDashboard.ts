@@ -1,6 +1,10 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { getInventoryAlerts } from '@/shared/api/inventory.api';
-import { getRevenueReport, getTopDiseasesReport } from '@/shared/api/reports.api';
+import {
+  getRevenueReport,
+  getTopDiseasesReport,
+  getTopMedicinesReport,
+} from '@/shared/api/reports.api';
 
 export interface DashboardRangeParams {
   from: string;
@@ -11,6 +15,7 @@ export const dashboardKeys = {
   all: ['reports'] as const,
   revenue: (params: DashboardRangeParams) => ['reports', 'revenue', params] as const,
   topDiseases: (params: DashboardRangeParams) => ['reports', 'top-diseases', params] as const,
+  topMedicines: (params: DashboardRangeParams) => ['reports', 'top-medicines', params] as const,
   inventoryAlerts: ['inventory-alerts'] as const,
 };
 
@@ -28,6 +33,15 @@ export function useTopDiseasesQuery(params: DashboardRangeParams) {
   return useQuery({
     queryKey: dashboardKeys.topDiseases(params),
     queryFn: () => getTopDiseasesReport({ ...params, limit: 10 }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Top 10 thuốc đã cấp phát (TV5-10). */
+export function useTopMedicinesQuery(params: DashboardRangeParams) {
+  return useQuery({
+    queryKey: dashboardKeys.topMedicines(params),
+    queryFn: () => getTopMedicinesReport({ ...params, limit: 10 }),
     placeholderData: keepPreviousData,
   });
 }

@@ -21,6 +21,7 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import dayjs from 'dayjs';
 import { useState } from 'react';
 import PageHeader from '@/components/PageHeader';
 import StatusTag from '@/components/StatusTag';
@@ -53,6 +54,7 @@ export function DispensePage() {
 
   const queryStatus =
     activeTab === 'pending' ? PrescriptionStatus.Issued : PrescriptionStatus.Dispensed;
+  const todayStr = dayjs().format('YYYY-MM-DD');
 
   const {
     data: listData,
@@ -63,6 +65,7 @@ export function DispensePage() {
     refetch,
   } = usePrescriptionsQuery({
     status: queryStatus,
+    date: activeTab === 'dispensed' ? todayStr : undefined,
     page,
     limit,
   });
@@ -127,8 +130,8 @@ export function DispensePage() {
       dataIndex: 'invoiceStatus',
       key: 'invoiceStatus',
       width: 165,
-      render: (invoiceStatus: string | null) =>
-        invoiceStatus === 'paid' ? (
+      render: (invoiceStatus: string | null, row) =>
+        row.isPaid || invoiceStatus === 'paid' ? (
           <Tag color="green">Đã thanh toán</Tag>
         ) : (
           <Tag color="red">Chưa thanh toán</Tag>
@@ -220,7 +223,7 @@ export function DispensePage() {
     },
   ];
 
-  const isPaid = detailData?.invoiceStatus === 'paid';
+  const isPaid = Boolean(detailData?.isPaid || detailData?.invoiceStatus === 'paid');
   const canDispense = detailData?.status === PrescriptionStatus.Issued && isPaid;
 
   const dispensedColumns: ColumnsType<DispensedMedicineSummary> = [
@@ -268,7 +271,7 @@ export function DispensePage() {
           }}
           items={[
             { key: 'pending', label: 'Đơn chờ phát' },
-            { key: 'dispensed', label: 'Đã phát' },
+            { key: 'dispensed', label: 'Đã phát hôm nay' },
           ]}
         />
 

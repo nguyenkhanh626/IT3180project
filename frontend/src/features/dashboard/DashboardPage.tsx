@@ -8,11 +8,13 @@ import { formatCurrency } from '@/shared/utils/format';
 import InventoryAlertCards from './InventoryAlertCards';
 import RevenueChart from './RevenueChart';
 import TopDiseasesTable from './TopDiseasesTable';
+import TopMedicinesTable from './TopMedicinesTable';
 import { MOCK_TOP_DISEASES, MOCK_TOP_DISEASES_TOTAL_CASES } from './mock-top-diseases';
 import {
   useInventoryAlertsQuery,
   useRevenueReportQuery,
   useTopDiseasesQuery,
+  useTopMedicinesQuery,
 } from './useDashboard';
 
 const { RangePicker } = DatePicker;
@@ -33,6 +35,7 @@ export default function DashboardPage() {
 
   const revenueQuery = useRevenueReportQuery({ from, to });
   const topDiseasesQuery = useTopDiseasesQuery({ from, to });
+  const topMedicinesQuery = useTopMedicinesQuery({ from, to });
   const alertsQuery = useInventoryAlertsQuery();
 
   const summary = revenueQuery.data?.summary;
@@ -46,6 +49,7 @@ export default function DashboardPage() {
   const handleRefresh = () => {
     void revenueQuery.refetch();
     void topDiseasesQuery.refetch();
+    void topMedicinesQuery.refetch();
     void alertsQuery.refetch();
   };
 
@@ -176,6 +180,11 @@ export default function DashboardPage() {
           totalCases={diseaseTotalCases}
           loading={topDiseasesQuery.isLoading}
           isMock={isTopDiseasesMock}
+        />
+
+        <TopMedicinesTable
+          items={topMedicinesQuery.data?.items ?? []}
+          loading={topMedicinesQuery.isLoading}
         />
       </Space>
     </div>

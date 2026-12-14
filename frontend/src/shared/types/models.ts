@@ -204,6 +204,7 @@ export interface PrescriptionDetail {
   doctorId?: string | null;
   doctorName?: string | null;
   status: string;
+  isPaid?: boolean;
   invoiceStatus?: string | null;
   note?: string | null;
   issuedAt?: string | null;
@@ -221,6 +222,7 @@ export interface PrescriptionListItem {
   medicalRecordId: string;
   appointmentId: string;
   status: string;
+  isPaid?: boolean;
   invoiceStatus: string | null;
   note: string | null;
   issuedAt: string | null;
@@ -304,6 +306,22 @@ export interface DispensedBatchDetail {
   batchNo: string;
   expiryDate: string;
   qty: number;
+}
+
+export interface TopMedicineItem {
+  medicineId: string;
+  medicineCode: string;
+  medicineName: string;
+  unit: string;
+  totalQuantity: number;
+  totalRevenue: number;
+}
+
+export interface TopMedicinesReportResponse {
+  from: string;
+  to: string;
+  limit: number;
+  items: TopMedicineItem[];
 }
 
 export interface DispensedMedicineSummary {
