@@ -555,7 +555,10 @@ export class InvoicesService {
   async pay(id: string, dto: PayInvoiceDto, cashierId: string): Promise<Invoice> {
     return this.dataSource.transaction(async (manager) => {
       const invRepo = manager.getRepository(Invoice);
-      const invoice = await invRepo.findOne({ where: { id } });
+      const invoice = await invRepo.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!invoice) {
         throw AppError.notFound(ErrorCodes.INVOICE_NOT_FOUND, 'Không tìm thấy hóa đơn');
       }
@@ -581,7 +584,10 @@ export class InvoicesService {
   async cancel(id: string, dto: CancelInvoiceDto): Promise<CancelInvoiceResult> {
     return this.dataSource.transaction(async (manager) => {
       const invRepo = manager.getRepository(Invoice);
-      const invoice = await invRepo.findOne({ where: { id } });
+      const invoice = await invRepo.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
       if (!invoice) {
         throw AppError.notFound(ErrorCodes.INVOICE_NOT_FOUND, 'Không tìm thấy hóa đơn');
       }
@@ -589,6 +595,9 @@ export class InvoicesService {
       assertInvoiceTransition(invoice.status, InvoiceStatus.Cancelled);
 
       const reason = dto.reason.trim();
+      if (!reason) {
+        throw AppError.badRequest(ErrorCodes.VALIDATION_ERROR, 'Bắt buộc nhập lý do hủy hóa đơn');
+      }
       invoice.status = InvoiceStatus.Cancelled;
 
       const cancelledInvoice = await invRepo.save(invoice);

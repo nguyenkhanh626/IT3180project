@@ -261,6 +261,10 @@ describe('InvoicesService & DTOs', () => {
         'cashier-1',
       );
 
+      expect(invRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'inv-1' },
+        lock: { mode: 'pessimistic_write' },
+      });
       expect(paid.status).toBe(InvoiceStatus.Paid);
       expect(paid.paymentMethod).toBe(PaymentMethod.Transfer);
       expect(paid.cashierId).toBe('cashier-1');
@@ -314,6 +318,10 @@ describe('InvoicesService & DTOs', () => {
         dropMedicines: false,
       });
 
+      expect(invRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'inv-1' },
+        lock: { mode: 'pessimistic_write' },
+      });
       expect(res.cancelledInvoice.status).toBe(InvoiceStatus.Cancelled);
       expect(res.cancelReason).toBe('Lập sai thông tin');
       expect(res.replacementInvoice).toBeNull();
@@ -368,6 +376,10 @@ describe('InvoicesService & DTOs', () => {
         manager,
         'Bệnh nhân không mua thuốc tại quầy',
       );
+      expect(invRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'inv-1' },
+        lock: { mode: 'pessimistic_write' },
+      });
       expect(res.cancelledInvoice.status).toBe(InvoiceStatus.Cancelled);
       expect(res.replacementInvoice).not.toBeNull();
       expect(res.replacementInvoice!.totalAmount).toBe(150000);
@@ -384,6 +396,20 @@ describe('InvoicesService & DTOs', () => {
       await expect(service.cancel('inv-1', { reason: 'Hủy nhầm' })).rejects.toMatchObject({
         code: ErrorCodes.INVALID_TRANSITION,
         httpStatus: HttpStatus.CONFLICT,
+      });
+    });
+
+    it('throws 400 VALIDATION_ERROR when cancel reason is whitespace-only', async () => {
+      const { service, invRepo } = setupInvoices();
+      invRepo.findOne.mockResolvedValueOnce({
+        id: 'inv-1',
+        appointmentId: 'appt-1',
+        status: InvoiceStatus.Issued,
+      });
+
+      await expect(service.cancel('inv-1', { reason: '   ' })).rejects.toMatchObject({
+        code: ErrorCodes.VALIDATION_ERROR,
+        httpStatus: HttpStatus.BAD_REQUEST,
       });
     });
   });
@@ -461,6 +487,15 @@ describe('InvoicesService & DTOs', () => {
       const dto = plainToInstance(CancelInvoiceDto, {
         reason: '',
         dropMedicines: true,
+      });
+      const errors = await validate(dto);
+      expect(errors.map((e) => e.property)).toContain('reason');
+    });
+
+    it('rejects whitespace-only cancel reason', async () => {
+      const dto = plainToInstance(CancelInvoiceDto, {
+        reason: '   ',
+        dropMedicines: false,
       });
       const errors = await validate(dto);
       expect(errors.map((e) => e.property)).toContain('reason');
