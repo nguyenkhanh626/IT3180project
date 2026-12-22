@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Doctor } from '../doctors/entities/doctor.entity';
 import { InvoicesModule } from '../invoices/invoices.module';
@@ -14,7 +14,7 @@ import { PrescriptionsService } from './prescriptions.service';
   imports: [
     TypeOrmModule.forFeature([Prescription, PrescriptionDetail, MedicalRecord, Doctor, Medicine]),
     MedicinesModule,
-    InvoicesModule,
+    forwardRef(() => InvoicesModule),
   ],
   controllers: [PrescriptionsController],
   providers: [PrescriptionsService],

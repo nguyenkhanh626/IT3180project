@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { InvoiceStatus, MedicalRecordStatus, PrescriptionStatus } from '../../common/enums';
@@ -137,6 +137,7 @@ export class PrescriptionsService {
     @InjectRepository(PrescriptionDetail)
     private readonly detailRepo: Repository<PrescriptionDetail>,
     private readonly medicinesService: MedicinesService,
+    @Inject(forwardRef(() => InvoicesService))
     private readonly invoicesService: InvoicesService,
     private readonly ownershipService: OwnershipService,
   ) {}

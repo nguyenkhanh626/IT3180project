@@ -13,6 +13,7 @@ import {
 import { ErrorCodes } from '../../common/errors/error-codes';
 import { CounterService } from '../../common/services/counter.service';
 import { OwnershipService } from '../../common/services/ownership.service';
+import { PrescriptionsService } from '../prescriptions/prescriptions.service';
 import { CancelInvoiceDto } from './dto/cancel-invoice.dto';
 import { PayInvoiceDto } from './dto/pay-invoice.dto';
 import { InvoiceDetail } from './entities/invoice-detail.entity';
@@ -58,12 +59,20 @@ describe('InvoicesService & DTOs', () => {
 
     const ownershipService = new OwnershipService();
 
+    const prescriptionsService = {
+      cancel: jest.fn().mockResolvedValue({
+        id: 'presc-1',
+        status: PrescriptionStatus.Cancelled,
+      }),
+    } as unknown as jest.Mocked<PrescriptionsService>;
+
     const service = new InvoicesService(
       dataSource,
       invRepo as never,
       detailRepo as never,
       counterService,
       ownershipService,
+      prescriptionsService,
     );
 
     return {
@@ -73,6 +82,7 @@ describe('InvoicesService & DTOs', () => {
       manager,
       dataSource,
       counterService,
+      prescriptionsService,
     };
   }
 
@@ -311,7 +321,7 @@ describe('InvoicesService & DTOs', () => {
     });
 
     it('cancels prescription and regenerates invoice without medicines when dropMedicines=true', async () => {
-      const { service, invRepo, manager } = setupInvoices();
+      const { service, invRepo, manager, prescriptionsService } = setupInvoices();
       invRepo.findOne
         .mockResolvedValueOnce({
           id: 'inv-1',
@@ -323,9 +333,7 @@ describe('InvoicesService & DTOs', () => {
       manager.query
         // 1. prescription lookup
         .mockResolvedValueOnce([{ id: 'presc-1' }])
-        // 2. update prescription status = cancelled
-        .mockResolvedValueOnce([])
-        // 3. createForVisit: appointment + doctor + patient
+        // 2. createForVisit: appointment + doctor + patient
         .mockResolvedValueOnce([
           {
             appointmentId: 'appt-1',
@@ -336,7 +344,7 @@ describe('InvoicesService & DTOs', () => {
             insuranceExpiry: null,
           },
         ])
-        // 4. consultation service
+        // 3. consultation service
         .mockResolvedValueOnce([
           {
             id: 'srv-consult',
@@ -345,9 +353,9 @@ describe('InvoicesService & DTOs', () => {
             insuranceCovered: true,
           },
         ])
-        // 5. medical_records
+        // 4. medical_records
         .mockResolvedValueOnce([{ id: 'mr-1' }])
-        // 6. completed service_orders
+        // 5. completed service_orders
         .mockResolvedValueOnce([]);
 
       const res = await service.cancel('inv-1', {
@@ -355,12 +363,11 @@ describe('InvoicesService & DTOs', () => {
         dropMedicines: true,
       });
 
-      expect(manager.query).toHaveBeenCalledWith(expect.stringContaining('UPDATE prescriptions'), [
-        PrescriptionStatus.Cancelled,
-        'Bệnh nhân không mua thuốc tại quầy',
+      expect(prescriptionsService.cancel).toHaveBeenCalledWith(
         'presc-1',
-        PrescriptionStatus.Issued,
-      ]);
+        manager,
+        'Bệnh nhân không mua thuốc tại quầy',
+      );
       expect(res.cancelledInvoice.status).toBe(InvoiceStatus.Cancelled);
       expect(res.replacementInvoice).not.toBeNull();
       expect(res.replacementInvoice!.totalAmount).toBe(150000);

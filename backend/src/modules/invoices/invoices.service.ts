@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { DateRangeDto } from '../../common/dto/date-range.dto';
@@ -8,6 +8,7 @@ import { ErrorCodes } from '../../common/errors/error-codes';
 import { CounterService } from '../../common/services/counter.service';
 import { OwnershipService } from '../../common/services/ownership.service';
 import { AuthUser } from '../../common/types/auth-user.interface';
+import { PrescriptionsService } from '../prescriptions/prescriptions.service';
 import { CancelInvoiceDto } from './dto/cancel-invoice.dto';
 import { PayInvoiceDto } from './dto/pay-invoice.dto';
 import { QueryInvoicesDto } from './dto/query-invoices.dto';
@@ -105,6 +106,8 @@ export class InvoicesService {
     private readonly invoiceDetailRepo: Repository<InvoiceDetail>,
     private readonly counterService: CounterService,
     private readonly ownershipService: OwnershipService,
+    @Inject(forwardRef(() => PrescriptionsService))
+    private readonly prescriptionsService: PrescriptionsService,
   ) {}
 
   private formatInvoiceCode(todayStr: string, sequence: number): string {
@@ -602,18 +605,7 @@ export class InvoicesService {
         );
 
         if (prescriptionRows && prescriptionRows.length > 0) {
-          // TODO: Chuyển sang gọi PrescriptionsService.cancel(id, manager) khi TV4 merge.
-          await manager.query(
-            `UPDATE prescriptions
-             SET status = $1, cancel_reason = $2, updated_at = now()
-             WHERE id = $3 AND status = $4`,
-            [
-              PrescriptionStatus.Cancelled,
-              reason,
-              prescriptionRows[0].id,
-              PrescriptionStatus.Issued,
-            ],
-          );
+          await this.prescriptionsService.cancel(prescriptionRows[0].id, manager, reason);
         }
 
         replacementInvoice = await this.createForVisit(invoice.appointmentId, manager, {
