@@ -148,6 +148,40 @@ describe('PatientsService & CreatePatientDto', () => {
       expect(qb.take).toHaveBeenCalledWith(10);
       expect(res.meta).toEqual({ total: 1, page: 2, limit: 10, totalPages: 1 });
     });
+
+    it('trims query and escapes ILIKE wildcards', async () => {
+      const { service, patientRepo } = setupService();
+      const qb = {
+        where: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+      };
+      patientRepo.createQueryBuilder.mockReturnValueOnce(qb);
+
+      await service.findAll({ q: '  50%_test\\x  ', page: 1, limit: 20, skip: 0 });
+
+      expect(qb.where).toHaveBeenCalledWith(expect.stringContaining("ESCAPE '\\'"), {
+        qLike: '%50\\%\\_test\\\\x%',
+      });
+    });
+
+    it('skips where clause when query is whitespace-only', async () => {
+      const { service, patientRepo } = setupService();
+      const qb = {
+        where: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+      };
+      patientRepo.createQueryBuilder.mockReturnValueOnce(qb);
+
+      await service.findAll({ q: '   ', page: 1, limit: 20, skip: 0 });
+
+      expect(qb.where).not.toHaveBeenCalled();
+    });
   });
 
   describe('findOne', () => {
@@ -263,6 +297,26 @@ describe('PatientsService & CreatePatientDto', () => {
       });
       const errors = await validate(dto);
       expect(errors.map((e) => e.property)).toContain('dob');
+    });
+
+    it('trims padded fullName, idCard, phone and rejects whitespace-only fullName', async () => {
+      const trimmedDto = plainToInstance(CreatePatientDto, {
+        ...validDtoPayload,
+        fullName: '  Nguyễn Văn An  ',
+        idCard: ' 001095012345 ',
+        phone: ' 0912345678 ',
+      });
+      expect(await validate(trimmedDto)).toHaveLength(0);
+      expect(trimmedDto.fullName).toBe('Nguyễn Văn An');
+      expect(trimmedDto.idCard).toBe('001095012345');
+      expect(trimmedDto.phone).toBe('0912345678');
+
+      const blankNameDto = plainToInstance(CreatePatientDto, {
+        ...validDtoPayload,
+        fullName: '   ',
+      });
+      const errors = await validate(blankNameDto);
+      expect(errors.map((e) => e.property)).toContain('fullName');
     });
   });
 

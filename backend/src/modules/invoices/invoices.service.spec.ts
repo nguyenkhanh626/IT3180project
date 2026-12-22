@@ -414,6 +414,19 @@ describe('InvoicesService & DTOs', () => {
     });
   });
 
+  describe('findAll', () => {
+    it('trims query and escapes ILIKE wildcards when searching invoices', async () => {
+      const { service, dataSource } = setupInvoices();
+      dataSource.query.mockResolvedValueOnce([{ total: '0' }]).mockResolvedValueOnce([]);
+
+      await service.findAll({ q: '  HD_100%  ', page: 1, limit: 20, skip: 0 });
+
+      expect(dataSource.query).toHaveBeenNthCalledWith(1, expect.stringContaining("ESCAPE '\\'"), [
+        '%HD\\_100\\%%',
+      ]);
+    });
+  });
+
   describe('getRevenueReport (TV3-12)', () => {
     it('aggregates daily revenue and breakdown by itemType', async () => {
       const { service, dataSource } = setupInvoices();

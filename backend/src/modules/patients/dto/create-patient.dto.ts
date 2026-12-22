@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
   IsIn,
@@ -12,8 +12,12 @@ import {
 import { BloodType, Gender, InsuranceRate } from '../../../common/enums';
 import { IsCalendarDate, IsNotFutureDate } from './validators/is-not-future-date.validator';
 
+const trimString = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
+
 export class CreatePatientDto {
   @ApiProperty({ example: 'Nguyễn Văn An', maxLength: 150 })
+  @Transform(trimString)
   @IsString()
   @IsNotEmpty({ message: 'Họ tên không được để trống' })
   @MaxLength(150)
@@ -28,11 +32,13 @@ export class CreatePatientDto {
   gender!: Gender;
 
   @ApiProperty({ example: '001095012345', description: 'CCCD đúng 12 chữ số' })
+  @Transform(trimString)
   @IsString()
   @Matches(/^\d{12}$/, { message: 'CCCD phải gồm đúng 12 chữ số' })
   idCard!: string;
 
   @ApiProperty({ example: '0912345678', description: 'SĐT đúng 10 chữ số' })
+  @Transform(trimString)
   @IsString()
   @Matches(/^\d{10}$/, { message: 'Số điện thoại phải gồm đúng 10 chữ số' })
   phone!: string;
@@ -54,6 +60,7 @@ export class CreatePatientDto {
 
   @ApiPropertyOptional({ example: 'DN4010123456789' })
   @IsOptional()
+  @Transform(trimString)
   @IsString()
   @MaxLength(30)
   insuranceCode?: string;

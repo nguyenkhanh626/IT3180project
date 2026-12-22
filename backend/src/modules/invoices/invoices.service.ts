@@ -125,6 +125,10 @@ export class InvoicesService {
     return String(date).slice(0, 10);
   }
 
+  private escapeLikePattern(value: string): string {
+    return value.replace(/[\\%_]/g, '\\$&');
+  }
+
   async createForVisit(
     appointmentId: string,
     manager: EntityManager,
@@ -355,11 +359,12 @@ export class InvoicesService {
       );
     }
 
-    if (query.q) {
-      params.push(`%${query.q}%`);
+    const trimmedQ = query.q?.trim();
+    if (trimmedQ) {
+      params.push(`%${this.escapeLikePattern(trimmedQ)}%`);
       const idx = params.length;
       conditions.push(
-        `(i.invoice_code ILIKE $${idx} OR unaccent(p.full_name) ILIKE unaccent($${idx}) OR p.phone ILIKE $${idx} OR p.patient_code ILIKE $${idx})`,
+        `(i.invoice_code ILIKE $${idx} ESCAPE '\\' OR unaccent(p.full_name) ILIKE unaccent($${idx}) ESCAPE '\\' OR p.phone ILIKE $${idx} ESCAPE '\\' OR p.patient_code ILIKE $${idx} ESCAPE '\\')`,
       );
     }
 

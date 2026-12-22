@@ -68,6 +68,10 @@ export class PatientsService {
     return `BN-${compactDate}-${paddedSeq}`;
   }
 
+  private escapeLikePattern(value: string): string {
+    return value.replace(/[\\%_]/g, '\\$&');
+  }
+
   async create(
     dto: CreatePatientDto,
     manager?: EntityManager,
@@ -123,10 +127,12 @@ export class PatientsService {
 
     const qb = this.patientRepo.createQueryBuilder('p');
 
-    if (query.q) {
+    const trimmedQ = query.q?.trim();
+    if (trimmedQ) {
+      const escapedQ = this.escapeLikePattern(trimmedQ);
       qb.where(
-        'unaccent(p.full_name) ILIKE unaccent(:qLike) OR p.phone ILIKE :qLike OR p.id_card ILIKE :qLike OR p.patient_code ILIKE :qLike',
-        { qLike: `%${query.q}%` },
+        "unaccent(p.full_name) ILIKE unaccent(:qLike) ESCAPE '\\' OR p.phone ILIKE :qLike ESCAPE '\\' OR p.id_card ILIKE :qLike ESCAPE '\\' OR p.patient_code ILIKE :qLike ESCAPE '\\'",
+        { qLike: `%${escapedQ}%` },
       );
     }
 
